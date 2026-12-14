@@ -3,7 +3,7 @@
 Updated Dec 14, 2026, about 9:20 AM CST.
 
 ## Windows / IIS (GitHub Actions)
-- Results below come from the build-time runs of the two workflows in .github/workflows/ (run in a private test repo before this repo was published). This repo's Actions tab shows fresh runs of the same workflows on windows-2022 and windows-2025. **23 of 23 checks passed on both windows-2022 and windows-2025** (Windows Server 2022 / 2025, IIS 10, ASP.NET 4.8, URL Rewrite 2.1, Windows PowerShell 5.1).
+- Results below come from the build-time runs of the two workflows in .github/workflows/ (run in a private test repo before this repo was published). The same workflows were re-run in this repository at commit e404c9f on Dec 14, 2026: run 49363672316 (IIS mitigation test: 23 of 23 checks on each of windows-2022 and windows-2025) and run 49363672399 (compromise-hunt test: 27 of 27 on each). Both succeeded; see the Actions tab. **23 of 23 checks passed on both windows-2022 and windows-2025** (Windows Server 2022 / 2025, IIS 10, ASP.NET 4.8, URL Rewrite 2.1, Windows PowerShell 5.1).
 - Runner images had System.Web 4.8.9344.0, which is **below** Microsoft's fixed 4.8.9366.0, so the mitigation was tested on genuinely unpatched builds. Check-NemesIIS.ps1 correctly flagged them Critical (6 Critical: unpatched System.Web copies; 2 Medium: legacy path handling on both sites; 0 High after the svchost fix).
 
 | Check | 2022 | 2025 |
