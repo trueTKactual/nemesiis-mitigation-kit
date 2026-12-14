@@ -1,7 +1,7 @@
 // =====================================================================
 // NemesIIS (CVE-2026-142748) countermeasure kit - KQL hunting queries
 // Targets: Microsoft Defender XDR Advanced Hunting (Device* tables) and Microsoft Sentinel (W3CIISLog, SecurityEvent).
-// Author: Researchy, 2026-12-14. Built from published indicators (sources inline).
+// Author: NemesIIS countermeasure kit, 2026-12-14. Built from published indicators (sources inline).
 // Tested: each query parsed for syntax with Microsoft Kusto.Language (tests/test_kql.ps1). Not run against a live tenant.
 // Queries are separated by lines that start with "// ---- Q".
 // =====================================================================

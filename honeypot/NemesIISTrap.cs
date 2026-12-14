@@ -1,5 +1,5 @@
 // NemesIISTrap.cs - defensive IHttpModule for an ISOLATED NemesIIS decoy (honeypot) server.
-// Kit: NemesIIS countermeasure kit (Researchy, 2026-12-14). Defensive use only.
+// Kit: NemesIIS countermeasure kit (2026-12-14). Defensive use only.
 // What it does (runs at BeginRequest, BEFORE any page is compiled or any handler runs):
 //   1. Logs every request whose raw URL matches published NemesIIS shapes (Huntress / Searchlight / Microsoft / CISA).
 //   2. Ends those requests with 404 so no page compilation happens (decoy stays safe even if a patch is missing).

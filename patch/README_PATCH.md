@@ -2,7 +2,7 @@
 
 **This is not a patch. It does not replace Microsoft's update.** The real fix for CVE-2026-142748 is the Dec 8, 2026 .NET Framework security update. Servers also need the Dec 10, 2026 out-of-band Windows update for CVE-2026-105519, which also carries the Dec 8 Windows fixes, including IIS2Bleed (CVE-2026-145705). See PATCHING_GUIDE.md. This kit is for servers that can't be patched today, and for Windows Server 2012 / 2012 R2, which Microsoft is not fixing. Microsoft's own position: "Configuration changes and perimeter security controls aren't substitutes for the security update" (MSRC, Dec 10). CISA: "WAF rules are a temporary compensating control and do not replace patching" (Dec 10).
 
-Prepared by Researchy for Thomas K. Morgan, II, Dec 14, 2026. Test it first; see the license note in ../README.md.
+Prepared for Thomas K. Morgan, II, Dec 14, 2026. Test it first; see the license note in ../README.md.
 
 ## What it does
 | Layer | How | Where it comes from | Status |

@@ -1,6 +1,6 @@
 /*
   NemesIIS (CVE-2026-142748) countermeasure kit - YARA rules
-  Author: Researchy, 2026-12-14. Defensive hunting only.
+  Author: NemesIIS countermeasure kit, 2026-12-14. Defensive hunting only.
   Built ONLY from strings, paths and hashes published by vendors/researchers (sources in each rule's meta).
   Tested: compiled with yara-python 4.5.4; matched synthetic positives and 0 hits on synthetic/benign negatives (see tests/test_yara.py).
   Not tested against live malware samples (none were downloaded, by design).

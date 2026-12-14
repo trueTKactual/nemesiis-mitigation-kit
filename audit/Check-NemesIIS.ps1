@@ -28,7 +28,7 @@
 .PARAMETER SkipLogScan / SkipFileHunt / NoReport
 
 .NOTES
-    Kit: NemesIIS countermeasure kit (Researchy, 2026-12-14). Defensive use only.
+    Kit: NemesIIS countermeasure kit (2026-12-14). Defensive use only.
     Fixed-build table cross-checked against Microsoft Learn (Dec 2026 .NET Framework cumulative update), Rapid7 and Helios.
     Exit codes: 0 = no High/Critical findings, 1 = High findings, 2 = Critical findings.
 #>

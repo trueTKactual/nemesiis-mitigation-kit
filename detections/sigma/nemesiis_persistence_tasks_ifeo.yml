@@ -7,7 +7,7 @@ references:
     - https://www.acronis.com/en/tru/posts/nemesiis-48-hours-in-who-is-exploiting-cve-2026-142748-and-what-they-want/
     - https://www.threatray.com/blog/inside-the-malware-deployed-through-nemesiis
     - https://socradar.io/blog/us-government-exploitation-nemesiis-cve-2026-142748/
-author: Researchy (NemesIIS countermeasure kit)
+author: NemesIIS countermeasure kit
 date: 2026-12-14
 tags:
     - attack.persistence

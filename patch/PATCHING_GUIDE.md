@@ -1,6 +1,6 @@
 # NemesIIS (CVE-2026-142748): proper patching guide
 
-Prepared by Researchy, Dec 14, 2026 (CST). KB numbers below were read from Microsoft's own pages on Dec 14, 2026. Re-check the Security Update Guide before deploying, because Microsoft revises entries.
+Prepared Dec 14, 2026 (CST). KB numbers below were read from Microsoft's own pages on Dec 14, 2026. Re-check the Security Update Guide before deploying, because Microsoft revises entries.
 
 ## 1. Which updates
 | Flaw | Update | Date | Source |

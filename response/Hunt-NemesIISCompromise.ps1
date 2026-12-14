@@ -37,7 +37,7 @@
 .PARAMETER SkipLogScan Skip the IIS log scan (H11).
 
 .NOTES
-    Kit: nemesiis-countermeasure (Researchy, Dec 14, 2026). Defensive use only. Works on Windows PowerShell 4.0+
+    Kit: NemesIIS countermeasure kit (Dec 14, 2026). Defensive use only. Works on Windows PowerShell 4.0+
     (Server 2012 R2) and 5.1. Run elevated for complete results (Security log, other users' tasks, all folders).
     Exit codes: 0 = nothing High/Critical, 1 = High findings, 2 = Critical findings.
     PRIVACY: the reports can quote command lines, client IP addresses, user names and file paths taken from your own event logs

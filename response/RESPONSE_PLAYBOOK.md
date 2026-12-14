@@ -1,6 +1,6 @@
 # NemesIIS (CVE-2026-142748): response playbook for servers that may already be compromised
 
-Prepared by Researchy for Thomas K. Morgan, II. Dec 14, 2026 (CST). Community material. Test it first; use it only if it is useful and meets your needs. It is **not** a replacement for Microsoft's update, for your incident-response plan, or for a professional investigation. Sources are listed at the end and cited inline as [n].
+Prepared for Thomas K. Morgan, II. Dec 14, 2026 (CST). Community material. Test it first; use it only if it is useful and meets your needs. It is **not** a replacement for Microsoft's update, for your incident-response plan, or for a professional investigation. Sources are listed at the end and cited inline as [n].
 
 **When to use this:** the server ran IIS with classic ASP.NET (.NET Framework), it was reachable from the internet after Dec 8, 2026, and it was not patched **and restarted** before then. Or response/Hunt-NemesIISCompromise.ps1, audit/Check-NemesIIS.ps1, or your EDR found something. Exploitation was automated and fast. Unit 42 saw one request go from entry to encryption in seconds [1]. Elastic saw activity on about 280 of 630 IIS servers in 24 hours [2]. Assume compromise until you have shown otherwise.
 

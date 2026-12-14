@@ -7,7 +7,7 @@ references:
     - https://www.huntress.com/blog/nemesiis-exploitation-iis-aspnet
     - https://www.microsoft.com/en-us/security/blog/2026/12/11/critical-asp-net-iis-vulnerabilities-exploitation-mitigation-microsoft-defender-guidance/
     - https://fieldeffect.com/blog/nemesiis-how-the-campaign-evolved
-author: Researchy (NemesIIS countermeasure kit)
+author: NemesIIS countermeasure kit
 date: 2026-12-14
 tags:
     - attack.execution

@@ -1,6 +1,6 @@
 # NemesIIS countermeasure kit (CVE-2026-142748)
 
-Defensive community kit from Researchy, Dec 14, 2026. It is a **community stopgap, not a replacement for Microsoft's update**: patch first. It contains **no exploit code and no weaponized payloads.** Detection strings follow published request shapes and IOCs.
+Defensive community kit, Dec 14, 2026. It is a **community stopgap, not a replacement for Microsoft's update**: patch first. It contains **no exploit code and no weaponized payloads.** Detection strings follow published request shapes and IOCs.
 
 ## What's inside
 | Path | Contents |

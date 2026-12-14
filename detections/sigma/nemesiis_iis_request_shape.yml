@@ -9,7 +9,7 @@ references:
     - https://infrawatch.com/blog/artex-us-government-servers-nemesiis
     - https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
     - https://www.cisa.gov/news-events/alerts/2026/12/10/critical-vulnerability-impacting-aspnet-and-net-framework-requires-immediate-patching
-author: Researchy (NemesIIS countermeasure kit)
+author: NemesIIS countermeasure kit
 date: 2026-12-14
 tags:
     - attack.initial-access

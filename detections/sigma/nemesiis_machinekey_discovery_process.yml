@@ -7,7 +7,7 @@ references:
     - https://www.sophos.com/en-us/blog/nemesiis-exploitation-targets-asp-net-machine-keys
     - https://www.microsoft.com/en-us/security/blog/2026/12/11/critical-asp-net-iis-vulnerabilities-exploitation-mitigation-microsoft-defender-guidance/
     - https://www.acronis.com/en/tru/posts/nemesiis-48-hours-in-who-is-exploiting-cve-2026-142748-and-what-they-want/
-author: Researchy (NemesIIS countermeasure kit)
+author: NemesIIS countermeasure kit
 date: 2026-12-14
 tags:
     - attack.credential-access

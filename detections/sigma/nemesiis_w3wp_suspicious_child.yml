@@ -7,7 +7,7 @@ references:
     - https://www.sophos.com/en-us/blog/nemesiis-leads-to-multiple-strains-of-ransomware
     - https://www.microsoft.com/en-us/security/blog/2026/12/11/critical-asp-net-iis-vulnerabilities-exploitation-mitigation-microsoft-defender-guidance/
     - https://www.huntress.com/blog/nemesiis-exploitation-iis-aspnet
-author: Researchy (NemesIIS countermeasure kit)
+author: NemesIIS countermeasure kit
 date: 2026-12-14
 tags:
     - attack.initial-access

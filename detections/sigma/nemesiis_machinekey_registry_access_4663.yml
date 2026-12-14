@@ -5,7 +5,7 @@ description: 'Detects Windows Security event 4663 (requires registry auditing an
 references:
     - https://www.huntress.com/blog/nemesiis-exploitation-iis-aspnet
     - https://www.sophos.com/en-us/blog/nemesiis-exploitation-targets-asp-net-machine-keys
-author: Researchy (NemesIIS countermeasure kit)
+author: NemesIIS countermeasure kit
 date: 2026-12-14
 tags:
     - attack.credential-access

@@ -6,7 +6,7 @@ description: 'Detects SQL Server or MySQL services being stopped by processes de
 references:
     - https://www.sophos.com/en-us/blog/nemesiis-leads-to-multiple-strains-of-ransomware
     - https://www.huntress.com/blog/nemesiis-exploitation-iis-aspnet
-author: Researchy (NemesIIS countermeasure kit)
+author: NemesIIS countermeasure kit
 date: 2026-12-14
 tags:
     - attack.impact
