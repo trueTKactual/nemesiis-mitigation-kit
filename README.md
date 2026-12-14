@@ -29,7 +29,7 @@ Defensive community kit, Dec 14, 2026. It is a **community stopgap, not a replac
 - Suricata: add detections/suricata/nemesiis.rules to your rule files and set HTTP_PORTS and HOME_NET.
 
 ## What was tested (on a Linux build box, Dec 14, 2026)
-- Sigma: all 12 parse under pySigma 2.x validators, and all convert to KQL (Kusto backend).
+- Sigma: 12 files (12 detection rules plus 2 correlation rules) load under pySigma with 0 parse errors. 10 of the 12 detection rules convert to KQL with the current pySigma Kusto backend (Microsoft XDR pipeline; pySigma 1.5.1, backend 1.0.1); "NemesIIS - Exploit Request Shapes in IIS / Web Server Logs" (nemesiis_iis_request_shape.yml) and "NemesIIS - Object Access to ASP.NET AutoGenKeys Registry Store" (nemesiis_machinekey_registry_access_4663.yml) do not convert and should be used with a SIEM backend that supports them, or translated by hand. The 2 correlation rules (nemesiis_ransomware_correlation.yml) are not converted by this backend.
 - YARA: compiles. Positive and negative synthetic samples behave as expected (tests/test_yara.py).
 - Suricata: rules load with no errors, and a synthetic PCAP fires the expected SIDs (tests/test_suricata.sh).
 - KQL: every query parses with no syntax errors under Microsoft Kusto.Language (tests/test_kql.ps1). Not run against live Defender/Sentinel tables.
