@@ -18,6 +18,7 @@ Defensive community kit, Dec 14, 2026. It is a **community stopgap, not a replac
 | GUIDE_SMALL_ORGS.md | One-page plain-language guide for schools, clinics, town offices and small businesses with no IT staff |
 | .github/workflows/ | Windows Server 2022/2025 IIS integration test and compromise-hunt test (GitHub Actions) |
 | tests/ | Validators for Sigma, YARA, Suricata and KQL; patch rule false-positive test (266 legit URLs); Windows IIS test |
+| LICENSE | MIT License |
 | SHA256SUMS | Hashes of every file in the kit |
 
 ## Quick use
@@ -54,4 +55,4 @@ Our request is that you test it first and confirm it's useful and meets your nee
 The two GitHub Actions workflows in .github/workflows/ run on Windows Server 2022 and 2025 runners (IIS 10, ASP.NET 4.8, Windows PowerShell 5.1) on every push to main and on manual dispatch. See the Actions tab for current results. The "What was tested" and "Not tested" lists above say exactly what is and is not covered.
 
 ## License
-No license file has been added yet; the author will add one. Third-party IOC values keep the attribution to their published sources shown in each row.
+License: MIT (see LICENSE). Third-party IOC values keep the attribution to their published sources shown in each row.

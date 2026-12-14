@@ -1,7 +1,7 @@
 # NemesIIS kit security audit
 
 Audit date: 2026-12-14 (Central time). Scope: every file in this repository.
-Done by an AI research agent at Thomas K. Morgan, II's order: "there better not be any malware spyware phishing scams or any other bullshit written into this code."
+Done by an AI research agent at Thomas K. Morgan, II's order to confirm the kit contains no malware, spyware, phishing, scams, or other harmful code.
 
 ## Verdict
 
