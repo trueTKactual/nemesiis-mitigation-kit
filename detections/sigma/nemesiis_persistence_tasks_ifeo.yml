@@ -1,0 +1,32 @@
+title: 'NemesIIS Post-Exploitation - Masquerading Scheduled Tasks or IFEO Backup-Agent Sabotage'
+id: 76b2bdbc-cbf2-47a0-9968-36a7277f9dd3
+status: experimental
+description: 'Detects scheduled task creation and registry changes published for NemesIIS follow-on payloads: \Microsoft\Windows\DeviceHealth\D<10 hex> (.sorry), MicrosoftEdgeUpdateTask<4 hex> (miner), WinWatchdog/WinComponent/WinUpdate (EDR killer), winnetcachesvc (TDGate), \Microsoft\Network\svcn (chisel).'
+references:
+    - https://www.sophos.com/en-us/blog/nemesiis-leads-to-multiple-strains-of-ransomware
+    - https://www.acronis.com/en/tru/posts/nemesiis-48-hours-in-who-is-exploiting-cve-2026-142748-and-what-they-want/
+    - https://www.threatray.com/blog/inside-the-malware-deployed-through-nemesiis
+    - https://socradar.io/blog/us-government-exploitation-nemesiis-cve-2026-142748/
+author: Researchy (NemesIIS countermeasure kit)
+date: 2026-12-14
+tags:
+    - attack.persistence
+    - attack.t1053.005
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_img:
+        Image|endswith: '\schtasks.exe'
+        CommandLine|contains: '/create'
+    selection_names:
+        CommandLine|contains:
+            - '\Microsoft\Windows\DeviceHealth\'
+            - 'MicrosoftEdgeUpdateTask'
+            - 'WinWatchdog'
+            - 'winnetcachesvc'
+            - '\Microsoft\Network\svcn'
+    condition: all of selection_*
+falsepositives:
+    - Genuine MicrosoftEdgeUpdateTaskMachineCore/UA tasks (filter exact legitimate names)
+level: high

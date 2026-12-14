@@ -1,0 +1,56 @@
+title: 'NemesIIS - Exploit Request Shapes in IIS / Web Server Logs'
+id: d93bb8b3-acfe-45cf-86b5-d80e8d913532
+status: experimental
+description: 'Detects CVE-2026-142748 exploit request shapes in web logs using published indicators: cookieless (X( token, runs of /.../ segments, paths into WinSxS aspnet_webadmin default.aspx, VB initializer fragments, Unicode line separator / curly-quote encodings, and published scanner user agents.'
+references:
+    - https://www.huntress.com/blog/nemesiis-exploitation-iis-aspnet
+    - https://www.slcyber.io/research/nemesiis-writeup
+    - https://www.microsoft.com/en-us/security/blog/2026/12/11/critical-asp-net-iis-vulnerabilities-exploitation-mitigation-microsoft-defender-guidance/
+    - https://infrawatch.com/blog/artex-us-government-servers-nemesiis
+    - https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+    - https://www.cisa.gov/news-events/alerts/2026/12/10/critical-vulnerability-impacting-aspnet-and-net-framework-requires-immediate-patching
+author: Researchy (NemesIIS countermeasure kit)
+date: 2026-12-14
+tags:
+    - attack.initial-access
+    - attack.t1190
+    - cve.2026-142748
+    - detection.emerging-threats
+logsource:
+    category: webserver
+detection:
+    selection_carrier:
+        cs-uri-stem|contains|all:
+            - '/.../'
+            - 'WinSxS'
+    selection_webadmin:
+        cs-uri-stem|contains: 'aspnet_webadmin_b03f5f7f11d50a3a'
+    selection_vb:
+        cs-uri-stem|contains:
+            - 'Shared+Sub+New'
+            - 'Shared%20Sub%20New'
+            - 'Shared Sub New'
+            - 'Sub+R(__ctrl)'
+            - '#Const+P=1'
+            - 'HttpContext.Current.Response'
+    selection_unicode:
+        cs-uri-stem|contains:
+            - '%E2%80%A8'
+            - '%e2%80%a8'
+            - '%E2%80%9D'
+            - '%e2%80%9d'
+            - '%EF%BC%82'
+            - '%ef%bc%82'
+            - "\u2028"
+    selection_cookieless_traversal:
+        cs-uri-stem|contains: '(X('
+        cs-uri-stem|re: '(/\.\.\.){3,}'
+    selection_ua:
+        cs-user-agent|contains:
+            - 'nemesiis-cve-2026-142748-poc'
+            - 'artex-enrich/'
+            - 'norma/'
+    condition: 1 of selection_*
+falsepositives:
+    - Vulnerability scanners you operate (allow-list their source IPs)
+level: high

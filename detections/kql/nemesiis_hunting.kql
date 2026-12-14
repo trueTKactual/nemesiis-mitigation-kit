@@ -1,0 +1,139 @@
+// =====================================================================
+// NemesIIS (CVE-2026-142748) countermeasure kit - KQL hunting queries
+// Targets: Microsoft Defender XDR Advanced Hunting (Device* tables) and Microsoft Sentinel (W3CIISLog, SecurityEvent).
+// Author: Researchy, 2026-12-14. Built from published indicators (sources inline).
+// Tested: each query parsed for syntax with Microsoft Kusto.Language (tests/test_kql.ps1). Not run against a live tenant.
+// Queries are separated by lines that start with "// ---- Q".
+// =====================================================================
+
+// ---- Q01 Compile-and-child chain: w3wp runs vbc.exe then spawns a suspicious child within 5 minutes (Microsoft Dec 11 guidance)
+let lookback = 14d;
+let compiles = DeviceProcessEvents
+    | where Timestamp > ago(lookback)
+    | where InitiatingProcessFileName =~ "w3wp.exe" and FileName =~ "vbc.exe"
+    | project DeviceId, DeviceName, CompileTime = Timestamp, W3wpPid = InitiatingProcessId;
+let children = DeviceProcessEvents
+    | where Timestamp > ago(lookback)
+    | where InitiatingProcessFileName =~ "w3wp.exe"
+    | where FileName in~ ("cmd.exe","powershell.exe","pwsh.exe","MSBuild.exe","certutil.exe","curl.exe","whoami.exe","systeminfo.exe","notepad.exe","rundll32.exe","mshta.exe")
+    | project DeviceId, ChildTime = Timestamp, W3wpPid = InitiatingProcessId, FileName, ProcessCommandLine, AccountName;
+compiles
+| join kind=inner children on DeviceId, W3wpPid
+| where ChildTime between (CompileTime .. (CompileTime + 5m))
+| summarize Compiles = dcount(CompileTime), Children = make_set(FileName, 20), SampleCmd = take_any(ProcessCommandLine), FirstSeen = min(CompileTime) by DeviceName, AccountName
+| order by FirstSeen asc
+
+// ---- Q02 NemesIIS tool markers / read-back output files in command lines (Sophos, Huntress, Field Effect, Microsoft)
+DeviceProcessEvents
+| where Timestamp > ago(30d)
+| where ProcessCommandLine has_any ("NEMESIIS", "__NEMESIIS_DONE__", "nemesiis-end", "ENDNMSS", "artex-", "ARTEX-P5-")
+    or ProcessCommandLine matches regex @"(?i)>\s*""?C:\\Windows\\TEMP\\(o_[a-z0-9]{6}|nmx_[0-9a-f]{8}|nem_[0-9a-f]{8})\.txt"
+| project Timestamp, DeviceName, AccountName, InitiatingProcessFileName, FileName, ProcessCommandLine
+| order by Timestamp asc
+
+// ---- Q03 ASP.NET machine-key discovery under an IIS worker (Huntress, Sophos, Rapid7)
+DeviceProcessEvents
+| where Timestamp > ago(30d)
+| where InitiatingProcessParentFileName =~ "w3wp.exe" or InitiatingProcessFileName =~ "w3wp.exe"
+| where (FileName in~ ("findstr.exe","find.exe") and ProcessCommandLine has_any ("machineKey","validationKey","decryptionKey"))
+    or (FileName =~ "reg.exe" and ProcessCommandLine has @"\ASP.NET\")
+    or ProcessCommandLine has_any ("AutoGenKeys","AutoGenKeyV4","ValidationKeyInternal","DecryptionKeyInternal","section:system.web/machineKey","-pd system.web/machineKey")
+| project Timestamp, DeviceName, AccountName, InitiatingProcessFileName, FileName, ProcessCommandLine
+| order by Timestamp asc
+
+// ---- Q04 .sorry loader: MSBuild running a project from ProgramData\DeviceHealth_* (Sophos, Huntress, Unit 42)
+DeviceProcessEvents
+| where Timestamp > ago(30d)
+| where FileName =~ "MSBuild.exe"
+| where ProcessCommandLine has @"\ProgramData\DeviceHealth_"
+    or (ProcessCommandLine has_all ("/nologo","/v:q","/nr:false","/m:1") and ProcessCommandLine has @"C:\ProgramData\")
+| project Timestamp, DeviceName, AccountName, InitiatingProcessFileName, ProcessCommandLine
+
+// ---- Q05 Database service stop followed by mass .sorry/.rox file creation on the same device within 30 minutes
+let stops = DeviceProcessEvents
+    | where Timestamp > ago(14d)
+    | where FileName in~ ("net.exe","net1.exe","sc.exe","taskkill.exe","powershell.exe")
+    | where ProcessCommandLine has_any ("MSSQLSERVER","MSSQL$","SQLSERVERAGENT","MySQL","sqlservr.exe","mysqld.exe")
+    | where ProcessCommandLine has_any ("stop","/IM","Stop-Service")
+    | project DeviceId, DeviceName, StopTime = Timestamp, StopCmd = ProcessCommandLine, StopParent = InitiatingProcessFileName;
+let encrypts = DeviceFileEvents
+    | where Timestamp > ago(14d)
+    | where FileName endswith ".sorry" or FileName endswith ".rox" or FileName endswith ".tmpab" or FileName endswith ".tmpac"
+    | summarize EncCount = count(), FirstEnc = min(Timestamp), Writers = make_set(InitiatingProcessFileName, 10) by DeviceId, bin(Timestamp, 10m);
+stops
+| join kind=inner encrypts on DeviceId
+| where FirstEnc between (StopTime .. (StopTime + 30m)) and EncCount >= 50
+| project DeviceName, StopTime, StopParent, StopCmd, FirstEnc, EncCount, Writers
+
+// ---- Q06 Weaxor artifacts: System32\svchost.<5>.exe, bootmgr.rox, ransom notes, IFEO backup-agent sabotage (Sophos)
+union
+    (DeviceFileEvents
+        | where Timestamp > ago(30d)
+        | where FolderPath matches regex @"(?i)^C:\\Windows\\System32\\svchost\.[A-Za-z0-9]{5}\.exe$"
+            or FolderPath =~ @"C:\bootmgr.rox"
+            or FileName in~ ("RECOVERY INFORMATION.txt","rox.txt")
+        | project Timestamp, DeviceName, Evidence = FolderPath, Actor = InitiatingProcessFileName),
+    (DeviceRegistryEvents
+        | where Timestamp > ago(30d)
+        | where RegistryKey has @"\Image File Execution Options\"
+        | where RegistryValueName in~ ("MinimumStackCommitInBytes","Debugger")
+        | project Timestamp, DeviceName, Evidence = strcat(RegistryKey, " ", RegistryValueName, "=", RegistryValueData), Actor = InitiatingProcessFileName)
+| order by Timestamp asc
+
+// ---- Q07 Masquerading scheduled tasks from NemesIIS follow-on payloads (Sophos, Acronis, Threatray, SOCRadar)
+DeviceEvents
+| where Timestamp > ago(30d)
+| where ActionType == "ScheduledTaskCreated"
+| extend TaskName = tostring(parse_json(AdditionalFields).TaskName)
+| where TaskName has @"\Microsoft\Windows\DeviceHealth\"
+    or TaskName matches regex @"(?i)\\MicrosoftEdgeUpdateTask[0-9a-f]{4}$"
+    or TaskName matches regex @"(?i)\\(WinComponent|WinUpdate|WinWatchdog|winnetcachesvc|winnetcachesvcboot)$"
+    or TaskName has @"\Microsoft\Network\svcn"
+| project Timestamp, DeviceName, TaskName, InitiatingProcessFileName, InitiatingProcessCommandLine
+
+// ---- Q08 Web shells and new script pages written by the IIS worker since Dec 8, 2026 (Sophos, Infrawatch, SOCRadar)
+DeviceFileEvents
+| where Timestamp > datetime(2026-12-08)
+| where InitiatingProcessFileName in~ ("w3wp.exe","cmd.exe","powershell.exe")
+| where FileName matches regex @"(?i)\.(aspx|ashx|asmx|q7x)$"
+| where FolderPath !has @"\Temporary ASP.NET Files\"
+| project Timestamp, DeviceName, FolderPath, InitiatingProcessFileName, InitiatingProcessCommandLine, SHA256
+
+// ---- Q09 IOC sweep: published hashes, IPs and domains (extend from detections/iocs/nemesiis_iocs_curated.csv)
+let iocHashes = dynamic(["651c19579d6448c72974c71e595fd5053e633a4fbd2cf03d8f6eb1814c51cc08","ce86b976ff582588a6f1e87b7f12c250b8952bb1954309a252cb1c1f0dc41d3b","32265dba6092b3a07215cf747b4b74b5102c71121dbc517b536d1c8a2dc6e067","5291c6505d50e3d5797084929f250adddcc36f926bbe1bcf56af46c3bdae513c","9a8e9d587b570d4074f1c8317b163aa8d0c566efd88f294d9d85bc7776352a28","49802358d111c1e28a9919f50cc3e42f146381ec27bf3135c32035866ff3f377"]);
+let iocIPs = dynamic(["132.243.175.158","45.39.198.18","192.163.172.224","193.143.1.163","180.71.194.241","198.211.104.54","143.198.171.155","168.144.137.247","38.33.137.165"]);
+let iocDomains = dynamic(["kaquanhao.oss-cn-hongkong.aliyuncs.com","c05.45-39-198-18.sslip.io","localaiphotoshop.com","888317.xyz","123872.xyz","www.ll0c.top","yk.bjgdgn.com","24357.6skw.com"]);
+union
+    (DeviceFileEvents | where Timestamp > ago(30d) | where SHA256 in~ (iocHashes) | project Timestamp, DeviceName, Hit = SHA256, Where = FolderPath),
+    (DeviceProcessEvents | where Timestamp > ago(30d) | where SHA256 in~ (iocHashes) | project Timestamp, DeviceName, Hit = SHA256, Where = FolderPath),
+    (DeviceNetworkEvents | where Timestamp > ago(30d) | where RemoteIP in (iocIPs) or RemoteUrl has_any (iocDomains) | project Timestamp, DeviceName, Hit = coalesce(RemoteUrl, RemoteIP), Where = InitiatingProcessFileName)
+| order by Timestamp asc
+
+// ---- Q10 Sentinel: NemesIIS request shapes in IIS logs (Huntress regexes, CISA guidance, Infrawatch user agent)
+W3CIISLog
+| where TimeGenerated > ago(30d)
+| where csUriStem matches regex @"(/\.\.\.){7,8}/Windows/WinSxS/[^/]*aspnet_webadmin_b03f5f7f11d50a3a[^/]*/default\.aspx"
+    or csUriStem has "aspnet_webadmin_b03f5f7f11d50a3a"
+    or csUriStem has_any ("Shared+Sub+New","Sub+R(__ctrl)","%E2%80%A8","%E2%80%9D","%EF%BC%82")
+    or (csUriStem has "(X(" and csUriStem has "/.../")
+    or csUserAgent has_any ("nemesiis-cve-2026-142748-poc","artex-enrich/","norma/")
+    or csUriStem matches regex @"(?i)/o_[a-z0-9]{6}\.txt$"
+| summarize Requests = count(), Status200 = countif(scStatus == "200"), FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), Paths = make_set(csUriStem, 5) by cIP, Computer, csUserAgent
+| order by Status200 desc, Requests desc
+
+// ---- Q11 Sentinel: Security 4663 reads of ASP.NET AutoGenKeys by non-w3wp processes (requires registry SACL; Huntress)
+SecurityEvent
+| where TimeGenerated > ago(30d)
+| where EventID == 4663 and ObjectName has @"\SOFTWARE\Microsoft\ASP.NET\"
+| where AccessList has_any ("%%4416","%%4419")
+| where ProcessName !endswith @"\w3wp.exe"
+| project TimeGenerated, Computer, Account, ProcessName, ProcessId, ObjectName, AccessList
+
+// ---- Q12 Canary machine-key tripwire alerts from the kit's honeypot module (custom table via Azure Monitor Agent text log)
+NemesIISTrap_CL
+| where TimeGenerated > ago(30d)
+| extend j = parse_json(RawData)
+| extend Kind = tostring(j.kind), Src = tostring(j.src_ip), Ua = tostring(j.user_agent), Canary = tostring(j.canary_id)
+| where Kind in ("canary_auth_cookie","canary_viewstate","exploit_shape","fake_win_served")
+| summarize Hits = count(), Kinds = make_set(Kind), FirstSeen = min(TimeGenerated) by Src, Ua, Canary
+| order by FirstSeen asc

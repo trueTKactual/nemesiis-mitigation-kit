@@ -1,0 +1,56 @@
+title: 'NemesIIS Ransomware - Database Service Stop Followed By Mass Encrypted-File Creation'
+id: f0ec735f-5359-432a-bdef-13ff2e79d585
+status: experimental
+description: 'Temporal correlation of a database service stop by an unusual parent followed within 30 minutes by at least 50 encrypted-file creation events on the same host (Sophos observed 4,363 .sorry targets from one MSBuild process in 30 minutes).'
+references:
+    - https://www.sophos.com/en-us/blog/nemesiis-leads-to-multiple-strains-of-ransomware
+author: Researchy (NemesIIS countermeasure kit)
+date: 2026-12-14
+correlation:
+    type: temporal
+    rules:
+        - nemesiis_db_service_stop_by_unusual_parent
+        - nemesiis_ransom_file_extensions_bulk
+    group-by:
+        - Computer
+    timespan: 30m
+level: critical
+---
+title: 'NemesIIS Ransomware - Bulk Encrypted File Creation'
+id: 6d966c07-0544-4d76-9170-c61aa3ffaff5
+name: nemesiis_ransom_file_extensions_bulk
+status: experimental
+description: '50 or more .sorry/.rox/.tmpab/.tmpac file creations on one host within 10 minutes.'
+references:
+    - https://www.sophos.com/en-us/blog/nemesiis-leads-to-multiple-strains-of-ransomware
+author: Researchy (NemesIIS countermeasure kit)
+date: 2026-12-14
+logsource:
+    category: file_event
+    product: windows
+detection:
+    selection:
+        TargetFilename|endswith:
+            - '.sorry'
+            - '.rox'
+            - '.tmpab'
+            - '.tmpac'
+    condition: selection
+level: high
+---
+title: 'NemesIIS Ransomware - Bulk Encrypted File Creation Threshold'
+id: 733a4745-f910-4812-9ca2-57994a750071
+status: experimental
+description: 'Event-count correlation for bulk encrypted-file creation.'
+author: Researchy (NemesIIS countermeasure kit)
+date: 2026-12-14
+correlation:
+    type: event_count
+    rules:
+        - nemesiis_ransom_file_extensions_bulk
+    group-by:
+        - Computer
+    timespan: 10m
+    condition:
+        gte: 50
+level: critical

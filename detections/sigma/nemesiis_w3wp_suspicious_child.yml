@@ -1,0 +1,45 @@
+title: 'NemesIIS - IIS Worker Spawns Shell, LOLBin, MSBuild or Argument-less Notepad'
+id: 8a5f1254-ae12-4aa9-9f48-34d849fb464f
+status: experimental
+description: 'Detects w3wp.exe launching command interpreters, download LOLBins, MSBuild, or notepad.exe with no arguments. Post-exploitation of CVE-2026-142748 (NemesIIS) runs commands under the application pool identity; Sophos saw an argument-less notepad.exe used as an in-memory stager before Weaxor ransomware.'
+references:
+    - https://www.sophos.com/en-us/blog/nemesiis-exploitation-targets-asp-net-machine-keys
+    - https://www.sophos.com/en-us/blog/nemesiis-leads-to-multiple-strains-of-ransomware
+    - https://www.microsoft.com/en-us/security/blog/2026/12/11/critical-asp-net-iis-vulnerabilities-exploitation-mitigation-microsoft-defender-guidance/
+    - https://www.huntress.com/blog/nemesiis-exploitation-iis-aspnet
+author: Researchy (NemesIIS countermeasure kit)
+date: 2026-12-14
+tags:
+    - attack.initial-access
+    - attack.t1190
+    - attack.persistence
+    - attack.t1505.003
+    - cve.2026-142748
+    - detection.emerging-threats
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_parent:
+        ParentImage|endswith: '\w3wp.exe'
+    selection_child:
+        Image|endswith:
+            - '\cmd.exe'
+            - '\powershell.exe'
+            - '\pwsh.exe'
+            - '\MSBuild.exe'
+            - '\certutil.exe'
+            - '\curl.exe'
+            - '\bitsadmin.exe'
+            - '\mshta.exe'
+            - '\rundll32.exe'
+            - '\regsvr32.exe'
+            - '\whoami.exe'
+            - '\systeminfo.exe'
+    selection_notepad:
+        Image|endswith: '\notepad.exe'
+        CommandLine|re: '(?i)^"?[a-z]:\\windows\\(system32|syswow64)\\notepad\.exe"?\s*$'
+    condition: selection_parent and (selection_child or selection_notepad)
+falsepositives:
+    - Legitimate web applications that shell out (rare; baseline and allow-list per application pool)
+level: high

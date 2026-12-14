@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- web.config for the ISOLATED NemesIIS decoy site ONLY. Never copy these keys or settings to production.
+     Replace every CANARY_* value with output from New-CanaryMachineKey.ps1 (unique per decoy, per deployment). -->
+<configuration>
+  <appSettings>
+    <add key="NemesIISTrap.LogPath" value="C:\TrapLogs\nemesiis-trap.jsonl" />
+    <add key="NemesIISTrap.CanaryId" value="CANARY_ID" />
+    <add key="NemesIISTrap.FakeWin" value="true" />
+    <add key="NemesIISTrap.FakeWinBody" value="&lt;machineKey validationKey=&quot;CANARY_VALIDATION_KEY&quot; decryptionKey=&quot;CANARY_DECRYPTION_KEY&quot; validation=&quot;HMACSHA256&quot; decryption=&quot;AES&quot; /&gt;" />
+  </appSettings>
+  <system.web>
+    <!-- The canary key is ALSO the decoy's real key, so a stolen copy decrypts/validates here and trips the module. -->
+    <machineKey validationKey="CANARY_VALIDATION_KEY" decryptionKey="CANARY_DECRYPTION_KEY" validation="HMACSHA256" decryption="AES" />
+    <authentication mode="Forms"><forms name=".ASPXAUTH" loginUrl="~/nologin.htm" /></authentication>
+    <pages enableViewState="false" enableViewStateMac="true" />
+    <customErrors mode="On" />
+    <!-- Keep the decoy patched; the module ends exploit-shaped requests before compilation anyway. -->
+    <httpRuntime targetFramework="4.8" />
+  </system.web>
+  <system.webServer>
+    <modules runAllManagedModulesForAllRequests="true">
+      <add name="NemesIISTrap" type="NemesIISKit.NemesIISTrap, NemesIISTrap" preCondition="managedHandler" />
+    </modules>
+    <httpErrors errorMode="Custom" existingResponse="Replace" />
+  </system.webServer>
+</configuration>

@@ -1,0 +1,70 @@
+ClamAV pre-publication scan of the full repository tree (before this log and SHA256SUMS were added), Dec 14, 2026 (Central time)
+
+----------- SCAN SUMMARY -----------
+Known viruses: 3628210
+Engine version: 1.4.6
+Scanned directories: 22
+Scanned files: 57
+Infected files: 0
+Data scanned: 0.66 MB
+Data read: 0.32 MB (ratio 2.04:1)
+Time: 8.839 sec (0 m 8 s)
+Start Date: 2026:12:14 12:42:38
+End Date:   2026:12:14 12:42:47
+./.github/workflows/windows-hunt-test.yml: OK
+./.github/workflows/windows-iis-test.yml: OK
+./GUIDE_SMALL_ORGS.md: OK
+./README.md: OK
+./SECURITY_AUDIT.md: OK
+./audit/Check-NemesIIS.ps1: OK
+./audit/REMEDIATION_CHECKLIST.md: OK
+./audit/scanlogs/clamscan-public-tree.txt: OK
+./detections/iocs/nemesiis_iocs_curated.csv: OK
+./detections/iocs/source_huntress_20261210_IoC_NemesIIS.csv: OK
+./detections/iocs/source_sophos_NemesIIS_IOCs_Dec2026.csv: OK
+./detections/kql/nemesiis_hunting.kql: OK
+./detections/sigma/msbuild_unusual_path_or_parent.yml: OK
+./detections/sigma/nemesiis_db_service_stop_by_unusual_parent.yml: OK
+./detections/sigma/nemesiis_iis_request_shape.yml: OK
+./detections/sigma/nemesiis_machinekey_discovery_process.yml: OK
+./detections/sigma/nemesiis_machinekey_registry_access_4663.yml: OK
+./detections/sigma/nemesiis_marker_strings_cmdline.yml: OK
+./detections/sigma/nemesiis_persistence_tasks_ifeo.yml: OK
+./detections/sigma/nemesiis_ransom_file_extensions.yml: OK
+./detections/sigma/nemesiis_ransomware_correlation.yml: OK
+./detections/sigma/nemesiis_sorry_msbuild_devicehealth.yml: OK
+./detections/sigma/nemesiis_w3wp_suspicious_child.yml: OK
+./detections/sigma/weaxor_ifeo_minimumstackcommit.yml: OK
+./detections/suricata/nemesiis.rules: OK
+./detections/yara/nemesiis.yar: OK
+./honeypot/HONEYPOT_DESIGN.md: OK
+./honeypot/NemesIISTrap.cs: OK
+./honeypot/New-CanaryMachineKey.ps1: OK
+./honeypot/trap_to_stix.py: OK
+./honeypot/web.config.decoy: OK
+./patch/Apply-NemesIISMitigation.ps1: OK
+./patch/PATCHING_GUIDE.md: OK
+./patch/README_PATCH.md: OK
+./patch/Remove-NemesIISMitigation.ps1: OK
+./patch/Rotate-MachineKeys.ps1: OK
+./patch/TEST_RESULTS.md: OK
+./patch/module/NemesIISGuard.cs: OK
+./patch/module/NemesIISGuard.csproj: OK
+./patch/rules/nemesiis_patterns.tsv: OK
+./response/Hunt-NemesIISCompromise.ps1: OK
+./response/RESPONSE_PLAYBOOK.md: OK
+./tests/hunt-fixtures/vs.aspx: OK
+./tests/iis-sample/Content/site.css: OK
+./tests/iis-sample/about.aspx: OK
+./tests/iis-sample/default.aspx: OK
+./tests/iis-sample/files/Q4 Report (final).txt: OK
+./tests/iis-sample/hdr.aspx: OK
+./tests/iis-sample/static.html: OK
+./tests/iis-sample/web.config: OK
+./tests/test_kql.ps1: OK
+./tests/test_patch_rules.py: OK
+./tests/test_suricata.sh: OK
+./tests/test_yara.py: OK
+./tests/validate_sigma.py: OK
+./tests/windows/Invoke-HuntTest.ps1: OK
+./tests/windows/Invoke-IISMitigationTest.ps1: OK

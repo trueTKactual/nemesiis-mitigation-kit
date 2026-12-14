@@ -1,0 +1,80 @@
+# Windows/IIS integration test for the NemesIIS community mitigation (stopgap, not Microsoft's fix).
+# Runs only on ephemeral GitHub-hosted Windows runners. No exploit code: synthetic, non-functional request shapes only.
+name: windows-iis-test
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: windows-iis-test-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  iis:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: OS and .NET Framework info
+        shell: powershell
+        run: |
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, BuildNumber | Format-List
+          Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full' | Select-Object Release, Version | Format-List
+          (Get-Item "$env:windir\Microsoft.NET\Framework64\v4.0.30319\System.Web.dll").VersionInfo | Select-Object FileVersion | Format-List
+          $PSVersionTable.PSVersion
+      - name: Install IIS + ASP.NET 4.8
+        shell: powershell
+        run: |
+          $r = Install-WindowsFeature -Name Web-Server, Web-Asp-Net45, Web-Mgmt-Tools, Web-Scripting-Tools -IncludeManagementTools
+          $r | Format-List
+          if (-not $r.Success) { throw 'IIS install failed' }
+      - name: Install IIS URL Rewrite 2.1 (Microsoft download, signature checked)
+        shell: powershell
+        run: |
+          $msi = Join-Path $env:RUNNER_TEMP 'rewrite_amd64_en-US.msi'
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://download.microsoft.com/download/1/2/8/128E2E22-C1B9-44A4-BE2A-5859ED1D4592/rewrite_amd64_en-US.msi' -OutFile $msi
+          $sig = Get-AuthenticodeSignature $msi
+          "Signature: $($sig.Status) / $($sig.SignerCertificate.Subject)"
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw 'URL Rewrite MSI signature check failed' }
+          (Get-FileHash $msi -Algorithm SHA256).Hash
+          $p = Start-Process msiexec.exe -ArgumentList '/i', $msi, '/qn', '/norestart' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "msiexec exit $($p.ExitCode)" }
+          if (-not (Test-Path "$env:windir\System32\inetsrv\rewrite.dll")) { throw 'rewrite.dll missing' }
+      - name: Deploy sample ASP.NET site on :8080
+        shell: powershell
+        run: |
+          Copy-Item -Recurse -Force tests\iis-sample C:\inetpub\nemesiis-sample
+          $appcmd = "$env:windir\System32\inetsrv\appcmd.exe"
+          & $appcmd add apppool /name:NemesIISSample /managedRuntimeVersion:v4.0 /managedPipelineMode:Integrated
+          & $appcmd add site /name:NemesIISSample /physicalPath:C:\inetpub\nemesiis-sample /bindings:http/*:8080:
+          & $appcmd set app "NemesIISSample/" /applicationPool:NemesIISSample
+          & $appcmd set config NemesIISSample -section:system.webServer/httpErrors /errorMode:Detailed
+          iisreset /restart
+          Start-Sleep -Seconds 5
+          (Invoke-WebRequest -UseBasicParsing http://localhost:8080/default.aspx).StatusCode
+      - name: PSScriptAnalyzer (errors fail the job)
+        shell: powershell
+        run: |
+          Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Force | Out-Null
+          Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Force -Scope CurrentUser
+          $f = foreach ($d in 'patch', 'audit', 'tests\windows') { Invoke-ScriptAnalyzer -Path $d -Recurse -Severity Error, Warning }
+          $f | Format-Table RuleName, Severity, ScriptName, Line -AutoSize | Out-String -Width 250
+          if ($f | Where-Object Severity -eq 'Error') { throw 'PSScriptAnalyzer errors' }
+      - name: Integration test (Windows PowerShell 5.1)
+        shell: powershell
+        run: .\tests\windows\Invoke-IISMitigationTest.ps1 -Port 8080
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nemesiis-results-${{ matrix.os }}
+          path: ${{ runner.temp }}/nemesiis-results
+          retention-days: 7

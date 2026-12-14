@@ -1,0 +1,35 @@
+title: 'NemesIIS - Object Access to ASP.NET AutoGenKeys Registry Store'
+id: 9d2fd91b-45db-406f-9646-cc732b09c5a2
+status: experimental
+description: 'Detects Windows Security event 4663 (requires registry auditing and a SACL on HKLM\SOFTWARE\Microsoft\ASP.NET) showing query or enumeration of the AutoGenKeys store by reg.exe, PowerShell, cmd or w3wp. Correlate with the process rule on the same ProcessId for highest confidence (Huntress).'
+references:
+    - https://www.huntress.com/blog/nemesiis-exploitation-iis-aspnet
+    - https://www.sophos.com/en-us/blog/nemesiis-exploitation-targets-asp-net-machine-keys
+author: Researchy (NemesIIS countermeasure kit)
+date: 2026-12-14
+tags:
+    - attack.credential-access
+    - attack.t1552.002
+    - cve.2026-142748
+    - detection.emerging-threats
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4663
+        ObjectType: 'Key'
+        ObjectName|contains: '\SOFTWARE\Microsoft\ASP.NET\'
+        AccessList|contains:
+            - '%%4416'
+            - '%%4419'
+        ProcessName|endswith:
+            - '\reg.exe'
+            - '\powershell.exe'
+            - '\pwsh.exe'
+            - '\cmd.exe'
+            - '\w3wp.exe'
+    condition: selection
+falsepositives:
+    - w3wp.exe legitimately reads its own AutoGenKeys at application start; expect volume at app-pool start and tune to off-start reads or non-w3wp processes
+level: medium

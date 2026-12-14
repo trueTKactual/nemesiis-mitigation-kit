@@ -1,0 +1,57 @@
+# NemesIIS countermeasure kit (CVE-2026-142748)
+
+Defensive community kit from Researchy, Dec 14, 2026. It is a **community stopgap, not a replacement for Microsoft's update**: patch first. It contains **no exploit code and no weaponized payloads.** Detection strings follow published request shapes and IOCs.
+
+## What's inside
+| Path | Contents |
+|---|---|
+| detections/sigma/ (12 rules) | w3wp suspicious children, marker strings, machine-key discovery, 4663 AutoGenKeys access, .sorry MSBuild loader, generic MSBuild proxy execution, DB service stops, ransom extensions, ransomware correlation, task/IFEO persistence, Weaxor IFEO, IIS request shapes |
+| detections/kql/nemesiis_hunting.kql | Defender XDR and Sentinel hunting queries, including a canary tripwire query |
+| detections/yara/nemesiis.yar | Compiled-source breakout, log request shapes, output markers, .sorry loader/task/payload, Weaxor, TDGate, published SHA-256 hashes |
+| detections/suricata/nemesiis.rules | URI shapes, scanner user agents, response markers, known payload/C2 hosts and IPs (SIDs 1427481+) |
+| detections/iocs/ | Curated IOC CSV with sources, plus raw Sophos and Huntress lists |
+| audit/Check-NemesIIS.ps1 | Read-only server audit: OS support, System.Web.dll fixed builds (disk and memory), pending restart, legacy path handling, app pool identities, machine-key fingerprints (never the keys), IOC hunt. Writes optional JSON output |
+| audit/REMEDIATION_CHECKLIST.md | Patch → restart → hunt → rotate keys → harden |
+| honeypot/ | Decoy design, IHttpModule trap, decoy web.config, canary key generator, STIX exporter |
+| patch/ | **Community mitigation (stopgap, not Microsoft's fix):** Apply/Remove/Rotate scripts, URL Rewrite + Request Filtering rules, optional NemesIISGuard module, README_PATCH.md, PATCHING_GUIDE.md (KB numbers), TEST_RESULTS.md |
+| response/ | **Already compromised?** Hunt-NemesIISCompromise.ps1 (read-only hunt: web shells, ViewState/machine-key abuse events 1316/4009, w3wp.exe children, new admins and tasks, Weaxor and Sorry/.sorry artifacts, IIS log IOCs; JSON + HTML report with SHA-256 file; every check cites a source) and RESPONSE_PLAYBOOK.md (contain, preserve, eradicate, rotate, patch, restore, who to call; Exchange and SharePoint notes) |
+| GUIDE_SMALL_ORGS.md | One-page plain-language guide for schools, clinics, town offices and small businesses with no IT staff |
+| .github/workflows/ | Windows Server 2022/2025 IIS integration test and compromise-hunt test (GitHub Actions) |
+| tests/ | Validators for Sigma, YARA, Suricata and KQL; patch rule false-positive test (266 legit URLs); Windows IIS test |
+| SHA256SUMS | Hashes of every file in the kit |
+
+## Quick use
+- Hunt for compromise (as admin, read-only): ~~~ powershell -ExecutionPolicy Bypass -File response\Hunt-NemesIISCompromise.ps1 ~~~ then read response\RESPONSE_PLAYBOOK.md
+- Audit a server (as admin): ~~~ powershell -ExecutionPolicy Bypass -File audit\Check-NemesIIS.ps1 -OutputPath C:\temp\nemesiis.json ~~~
+- Sigma: convert with sigma-cli for your SIEM's backend.
+- KQL: paste into Defender Advanced Hunting or Sentinel. Change table names if yours differ.
+- YARA: ~~~ yara -r detections/yara/nemesiis.yar C:\inetpub ~~~
+- Suricata: add detections/suricata/nemesiis.rules to your rule files and set HTTP_PORTS and HOME_NET.
+
+## What was tested (on a Linux build box, Dec 14, 2026)
+- Sigma: all 12 parse under pySigma 2.x validators, and all convert to KQL (Kusto backend).
+- YARA: compiles. Positive and negative synthetic samples behave as expected (tests/test_yara.py).
+- Suricata: rules load with no errors, and a synthetic PCAP fires the expected SIDs (tests/test_suricata.sh).
+- KQL: every query parses with no syntax errors under Microsoft Kusto.Language (tests/test_kql.ps1). Not run against live Defender/Sentinel tables.
+- Check-NemesIIS.ps1: zero PowerShell parse errors. PSScriptAnalyzer clean except stylistic Write-Host. Smoke-run on Linux pwsh, where the Windows-only checks skip cleanly. **Not yet run on a real Windows IIS server.**
+- Honeypot: trap_to_stix.py tested on synthetic logs. New-CanaryMachineKey.ps1 parses and runs. web.config.decoy is well-formed XML. **NemesIISTrap.cs has not been compiled. No C# compiler on the box.**
+
+## Not tested
+- Hunt checks that were never exercised against a real positive case on a runner (they only stayed quiet on a clean server): suspicious children of w3wp.exe (live, Security 4688, Sysmon), the Unicode-breakout compile-record match, .q7x/FmMod web.config checks, IFEO and Run-key persistence, IOC IP/SHA-256 matches, a non-Microsoft preStartInitList entry, and Exchange/SharePoint web-root discovery.
+- Windows Server 2012 R2 / PowerShell 4.0: scripts were only parse-checked, never run.
+- No real web shells and no real exploit traffic were used anywhere. Only harmless name-only markers and synthetic, non-functional request shapes.
+- No live Exchange or SharePoint servers.
+- False-positive rates on production traffic, and detection rules against live Defender/Sentinel tables.
+- Lab-test everything before you alert on it in production.
+
+## Patch (community mitigation)
+See patch/README_PATCH.md and patch/PATCHING_GUIDE.md. **Patch first.** Microsoft's Dec 8, 2026 .NET Framework update and Dec 10, 2026 out-of-band Windows update are the fix. The mitigation is a stopgap for servers that can't patch yet and for Windows Server 2012 / 2012 R2.
+
+## How we ask you to use it
+Our request is that you test it first and confirm it's useful and meets your needs before you use it. Check it first. If you don't like it, don't use it. If you need it, there you go.
+
+## Tests
+The two GitHub Actions workflows in .github/workflows/ run on Windows Server 2022 and 2025 runners (IIS 10, ASP.NET 4.8, Windows PowerShell 5.1) on every push to main and on manual dispatch. See the Actions tab for current results. The "What was tested" and "Not tested" lists above say exactly what is and is not covered.
+
+## License
+No license file has been added yet; the author will add one. Third-party IOC values keep the attribution to their published sources shown in each row.

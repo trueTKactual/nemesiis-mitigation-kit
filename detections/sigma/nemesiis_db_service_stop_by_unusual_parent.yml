@@ -1,0 +1,47 @@
+title: 'Database Service Stop By MSBuild, SYSTEM Task Chain or IIS Worker'
+id: 00f0cca4-79aa-44a0-9869-3934df6ad555
+name: nemesiis_db_service_stop_by_unusual_parent
+status: experimental
+description: 'Detects SQL Server or MySQL services being stopped by processes descended from MSBuild, w3wp or a scheduled task. The .sorry payload stops SQL Server and MySQL so it can encrypt database files and backups first. Use with the correlation rule for mass file changes.'
+references:
+    - https://www.sophos.com/en-us/blog/nemesiis-leads-to-multiple-strains-of-ransomware
+    - https://www.huntress.com/blog/nemesiis-exploitation-iis-aspnet
+author: Researchy (NemesIIS countermeasure kit)
+date: 2026-12-14
+tags:
+    - attack.impact
+    - attack.t1489
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_tool:
+        Image|endswith:
+            - '\net.exe'
+            - '\net1.exe'
+            - '\sc.exe'
+            - '\taskkill.exe'
+            - '\powershell.exe'
+    selection_cmd:
+        CommandLine|contains:
+            - 'MSSQLSERVER'
+            - 'MSSQL$'
+            - 'SQLSERVERAGENT'
+            - 'SQLAgent$'
+            - 'MySQL'
+            - 'sqlservr.exe'
+            - 'mysqld.exe'
+    selection_verb:
+        CommandLine|contains:
+            - 'stop'
+            - '/IM '
+            - 'Stop-Service'
+    selection_parent:
+        ParentImage|endswith:
+            - '\MSBuild.exe'
+            - '\w3wp.exe'
+            - '\csc.exe'
+    condition: all of selection_*
+falsepositives:
+    - DBA maintenance scripts (these do not normally descend from MSBuild or w3wp)
+level: high

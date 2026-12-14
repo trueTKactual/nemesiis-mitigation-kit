@@ -1,0 +1,35 @@
+title: '.sorry Ransomware - MSBuild Runs Project File From ProgramData DeviceHealth Folder'
+id: d350719b-5833-4241-9fd0-007e8df7d29c
+status: experimental
+description: 'Detects the .sorry ransomware loader chain: a hidden SYSTEM scheduled task under \Microsoft\Windows\DeviceHealth\ runs signed MSBuild.exe against C:\ProgramData\DeviceHealth_<10 hex>\project.xml (inline CodeTaskFactory task that AES-decrypts payload.dat into memory).'
+references:
+    - https://www.sophos.com/en-us/blog/nemesiis-leads-to-multiple-strains-of-ransomware
+    - https://www.huntress.com/blog/nemesiis-exploitation-iis-aspnet
+    - https://unit42.paloaltonetworks.com/nemesiis-cve-2026-142748/
+author: Researchy (NemesIIS countermeasure kit)
+date: 2026-12-14
+tags:
+    - attack.stealth
+    - attack.t1127.001
+    - attack.execution
+    - attack.t1053.005
+    - detection.emerging-threats
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_img:
+        Image|endswith: '\MSBuild.exe'
+    selection_devicehealth:
+        CommandLine|contains: '\ProgramData\DeviceHealth_'
+    selection_flags:
+        CommandLine|contains|all:
+            - '/nologo'
+            - '/v:q'
+            - '/nr:false'
+            - '/m:1'
+        CommandLine|contains: 'C:\ProgramData\'
+    condition: selection_img and (selection_devicehealth or selection_flags)
+falsepositives:
+    - Unlikely; legitimate builds rarely run from ProgramData under SYSTEM
+level: critical

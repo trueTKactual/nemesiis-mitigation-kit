@@ -1,0 +1,34 @@
+title: 'NemesIIS - Exploit Tool Marker Strings or Read-Back Output Files in Command Line'
+id: 3a4e2291-f737-4ca1-9b65-34381c13cc95
+status: experimental
+description: 'Detects command lines containing marker strings and output-file conventions published for NemesIIS exploitation tooling (NEMESIIS markers, o_<6>.txt read-back files, ARTEX intent probes).'
+references:
+    - https://www.sophos.com/en-us/blog/nemesiis-exploitation-targets-asp-net-machine-keys
+    - https://www.huntress.com/blog/nemesiis-exploitation-iis-aspnet
+    - https://www.microsoft.com/en-us/security/blog/2026/12/11/critical-asp-net-iis-vulnerabilities-exploitation-mitigation-microsoft-defender-guidance/
+    - https://fieldeffect.com/blog/nemesiis-how-the-campaign-evolved
+author: Researchy (NemesIIS countermeasure kit)
+date: 2026-12-14
+tags:
+    - attack.execution
+    - attack.t1059.003
+    - cve.2026-142748
+    - detection.emerging-threats
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_markers:
+        CommandLine|contains:
+            - 'NEMESIIS'
+            - '__NEMESIIS_DONE__'
+            - 'nemesiis-end'
+            - 'ENDNMSS'
+            - 'artex-'
+            - 'ARTEX-P5-'
+    selection_readback:
+        CommandLine|re: '(?i)>\s*"?C:\\Windows\\TEMP\\(o_[a-z0-9]{6}|nmx_[0-9a-f]{8}|nem_[0-9a-f]{8})\.txt'
+    condition: 1 of selection_*
+falsepositives:
+    - Authorized penetration tests using public NemesIIS PoC code
+level: critical

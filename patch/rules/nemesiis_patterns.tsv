@@ -1,0 +1,13 @@
+# NemesIIS virtual-patch request patterns (single source of truth).
+# Used by: URL Rewrite global rules, NemesIISGuard.cs, tests/test_patch_rules.py, Apply-NemesIISMitigation.ps1.
+# Each pattern is matched against the RAW request URL (IIS server variable UNENCODED_URL) unless noted.
+# Sources for each pattern are in patch/README_PATCH.md. These are request SHAPES, not exploit code.
+# id <TAB> scope <TAB> regex (.NET / Python compatible, case-insensitive)
+cookieless_token	full	/\([A-Za-z]\([^)/]*\)\)
+triple_dot_segment	path	(^|[/\\])(\.|%2e){3,}([/\\?]|$)
+dangerous_unicode	full	%e2%80%a8|%e2%80%a9|%e2%80%9c|%e2%80%9d|%ef%bc%82|\u2028|\u2029|\u201c|\u201d|\uff02
+winsxs_path	path	winsxs|aspnet_webadmin
+nonascii_path	path	%[89a-f][0-9a-f]|[^\x00-\x7f]
+# NOTE (from CI on windows-2022/2025): the ASP.NET ISAPI filter removes cookieless tokens from the URL before Request Filtering,
+# URL Rewrite and managed modules run, and forwards the token in the AspFilterSessionId header. Layer 2 and NemesIISGuard therefore
+# also block any request carrying that header (rule cookieless_header). The URL-based cookieless_token rule stays as defense in depth.

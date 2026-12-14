@@ -1,0 +1,35 @@
+title: 'NemesIIS Ransomware - .sorry / .rox Encrypted Files or Ransom Notes Created'
+id: d4d05ae3-d95f-4cc8-8001-02bb51759d68
+status: experimental
+description: 'Detects file creation events for encrypted-file markers and notes from the two NemesIIS-linked ransomware chains: .sorry (with .tmpab/.tmpac intermediates, README.md notes in SQL folders) and Weaxor (.rox, bootmgr.rox, RECOVERY INFORMATION.txt, rox.txt).'
+references:
+    - https://www.sophos.com/en-us/blog/nemesiis-leads-to-multiple-strains-of-ransomware
+    - https://www.huntress.com/blog/nemesiis-exploitation-iis-aspnet
+    - https://www.threatray.com/blog/inside-the-malware-deployed-through-nemesiis
+author: Researchy (NemesIIS countermeasure kit)
+date: 2026-12-14
+tags:
+    - attack.impact
+    - attack.t1486
+logsource:
+    category: file_event
+    product: windows
+detection:
+    selection_ext:
+        TargetFilename|endswith:
+            - '.sorry'
+            - '.tmpab'
+            - '.tmpac'
+            - '.rox'
+    selection_notes:
+        TargetFilename|endswith:
+            - '\RECOVERY INFORMATION.txt'
+            - '\rox.txt'
+    selection_bootmgr:
+        TargetFilename: 'C:\bootmgr.rox'
+    selection_weaxor_drop:
+        TargetFilename|re: '(?i)^C:\\Windows\\System32\\svchost\.[A-Za-z0-9]{5}\.exe$'
+    condition: 1 of selection_*
+falsepositives:
+    - Unrelated software using the .rox extension (rare)
+level: critical

@@ -1,0 +1,40 @@
+title: 'MSBuild Executes Project From Unusual Location or Under Web/Task Parent'
+id: 8afbcf7b-acfb-471b-8e1d-d8885f65127f
+status: experimental
+description: 'Generic hunt for MSBuild proxy execution (T1127.001) as used by the .sorry loader: MSBuild started by w3wp.exe, svchost.exe (Task Scheduler), cmd or PowerShell with a project file in ProgramData, Temp, Users\Public or inetpub.'
+references:
+    - https://www.sophos.com/en-us/blog/nemesiis-leads-to-multiple-strains-of-ransomware
+    - https://www.huntress.com/blog/nemesiis-exploitation-iis-aspnet
+author: Researchy (NemesIIS countermeasure kit)
+date: 2026-12-14
+tags:
+    - attack.stealth
+    - attack.t1127.001
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_img:
+        Image|endswith: '\MSBuild.exe'
+    selection_parent:
+        ParentImage|endswith:
+            - '\w3wp.exe'
+            - '\svchost.exe'
+            - '\cmd.exe'
+            - '\powershell.exe'
+            - '\wmiprvse.exe'
+    selection_path:
+        CommandLine|contains:
+            - '\ProgramData\'
+            - '\Windows\Temp\'
+            - '\Users\Public\'
+            - '\AppData\Local\Temp\'
+            - '\inetpub\'
+    filter_devtools:
+        ParentImage|endswith:
+            - '\devenv.exe'
+            - '\dotnet.exe'
+    condition: selection_img and selection_parent and selection_path and not filter_devtools
+falsepositives:
+    - Build agents (Azure DevOps, Jenkins) running as services; allow-list their work folders
+level: high

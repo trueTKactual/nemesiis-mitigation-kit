@@ -1,0 +1,53 @@
+title: 'NemesIIS - ASP.NET Machine Key Discovery From IIS Worker Process Tree'
+id: 1fd33788-360d-4079-a999-5ef737c95980
+status: experimental
+description: 'Detects searches for ASP.NET machineKey/validationKey/decryptionKey material or queries of the AutoGenKeys registry store, the post-exploitation step used to keep access after patching (forged ViewState / auth cookies).'
+references:
+    - https://www.huntress.com/blog/nemesiis-exploitation-iis-aspnet
+    - https://www.sophos.com/en-us/blog/nemesiis-exploitation-targets-asp-net-machine-keys
+    - https://www.microsoft.com/en-us/security/blog/2026/12/11/critical-asp-net-iis-vulnerabilities-exploitation-mitigation-microsoft-defender-guidance/
+    - https://www.acronis.com/en/tru/posts/nemesiis-48-hours-in-who-is-exploiting-cve-2026-142748-and-what-they-want/
+author: Researchy (NemesIIS countermeasure kit)
+date: 2026-12-14
+tags:
+    - attack.credential-access
+    - attack.t1552.001
+    - attack.t1552.002
+    - cve.2026-142748
+    - detection.emerging-threats
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_parent:
+        ParentImage|endswith:
+            - '\w3wp.exe'
+            - '\cmd.exe'
+            - '\powershell.exe'
+    selection_search:
+        Image|endswith:
+            - '\findstr.exe'
+            - '\find.exe'
+        CommandLine|contains:
+            - 'machineKey'
+            - 'validationKey'
+            - 'decryptionKey'
+    selection_reg:
+        Image|endswith: '\reg.exe'
+        CommandLine|contains|all:
+            - 'query'
+            - '\ASP.NET\'
+    selection_tools:
+        CommandLine|contains:
+            - '/section:system.web/machineKey'
+            - '/section:machineKey'
+            - '-pd system.web/machineKey'
+            - '-pdf system.web/machineKey'
+            - 'ValidationKeyInternal'
+            - 'DecryptionKeyInternal'
+            - 'AutoGenKeyV4'
+            - 'AutoGenKeys'
+    condition: selection_parent and (selection_search or selection_reg or selection_tools)
+falsepositives:
+    - Administrators auditing machine keys from an interactive cmd/PowerShell (parent will not chain to w3wp.exe; tune by checking grandparent where your EDR supports it)
+level: high

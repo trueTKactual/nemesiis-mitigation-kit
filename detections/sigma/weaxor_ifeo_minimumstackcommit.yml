@@ -1,0 +1,28 @@
+title: 'Weaxor - IFEO MinimumStackCommitInBytes Set For Backup or Sync Agents'
+id: 220c4843-d3d1-42f5-b84b-db84f8599f94
+status: experimental
+description: 'Detects Image File Execution Options MinimumStackCommitInBytes (or Debugger) values written for backup/sync agents, which Weaxor used to stop Synology Active Backup, Synology Drive, Baidu Netdisk and Aliyun Drive from starting.'
+references:
+    - https://www.sophos.com/en-us/blog/nemesiis-leads-to-multiple-strains-of-ransomware
+author: Researchy (NemesIIS countermeasure kit)
+date: 2026-12-14
+tags:
+    - attack.impact
+    - attack.t1490
+    - attack.defense-impairment
+logsource:
+    category: registry_set
+    product: windows
+detection:
+    selection:
+        TargetObject|contains: '\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\'
+        TargetObject|endswith:
+            - '\MinimumStackCommitInBytes'
+            - '\Debugger'
+    filter_known:
+        Image|endswith:
+            - '\gflags.exe'
+    condition: selection and not filter_known
+falsepositives:
+    - Developers using GFlags; application-compatibility tooling
+level: high

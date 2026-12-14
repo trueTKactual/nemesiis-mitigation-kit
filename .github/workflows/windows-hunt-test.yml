@@ -1,0 +1,60 @@
+# Windows test for the read-only compromise hunt (response/Hunt-NemesIISCompromise.ps1).
+# Ephemeral GitHub-hosted runners only. Planted fixtures are harmless text files matched by NAME/PATH only; no shells, no malware.
+name: windows-hunt-test
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['response/**', 'tests/windows/Invoke-HuntTest.ps1', 'tests/hunt-fixtures/**', 'detections/iocs/**', '.github/workflows/windows-hunt-test.yml']
+permissions:
+  contents: read
+concurrency:
+  group: windows-hunt-test-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  hunt:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install IIS + ASP.NET 4.8
+        shell: powershell
+        run: |
+          $r = Install-WindowsFeature -Name Web-Server, Web-Asp-Net45, Web-Mgmt-Tools -IncludeManagementTools
+          if (-not $r.Success) { throw 'IIS install failed' }
+      - name: Deploy sample ASP.NET site on :8080
+        shell: powershell
+        run: |
+          Copy-Item -Recurse -Force tests\iis-sample C:\inetpub\nemesiis-sample
+          $appcmd = "$env:windir\System32\inetsrv\appcmd.exe"
+          & $appcmd add apppool /name:NemesIISSample /managedRuntimeVersion:v4.0 /managedPipelineMode:Integrated
+          & $appcmd add site /name:NemesIISSample /physicalPath:C:\inetpub\nemesiis-sample /bindings:http/*:8080:
+          & $appcmd set app "NemesIISSample/" /applicationPool:NemesIISSample
+          iisreset /restart
+          Start-Sleep -Seconds 5
+          (Invoke-WebRequest -UseBasicParsing http://localhost:8080/default.aspx).StatusCode
+      - name: PSScriptAnalyzer on response/ (errors fail the job)
+        shell: powershell
+        run: |
+          Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Force | Out-Null
+          Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Force -Scope CurrentUser
+          $f = foreach ($p in 'response', 'tests\windows\Invoke-HuntTest.ps1') { Invoke-ScriptAnalyzer -Path $p -Recurse -Severity Error, Warning }
+          $f | Format-Table RuleName, Severity, ScriptName, Line -AutoSize | Out-String -Width 250
+          if ($f | Where-Object Severity -eq 'Error') { throw 'PSScriptAnalyzer errors' }
+      - name: Hunt test (Windows PowerShell 5.1)
+        shell: powershell
+        run: .\tests\windows\Invoke-HuntTest.ps1 -Port 8080
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nemesiis-hunt-results-${{ matrix.os }}
+          path: ${{ runner.temp }}/nemesiis-hunt-results
+          retention-days: 7
