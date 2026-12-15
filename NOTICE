@@ -1,18 +1,9 @@
 NOTICE
 
-This repository holds work under two copyright notices. Both use the MIT License.
+Copyright (c) 2026 Thomas K. Morgan, II. MIT License, see LICENSE.
+Covers this repository: README.md, GUIDE_SMALL_ORGS.md, SECURITY_AUDIT.md, SHA256SUMS,
+audit/, detections/, honeypot/, patch/, response/, tests/ and .github/.
+Third-party IOC values in detections/ keep the attribution to their published sources.
 
-1. Copyright (c) 2026 Thomas K. Morgan, II. MIT License, see LICENSE.
-   Covers everything in this repository except the upstream portions named in 2. That includes:
-   - the NemesIIS countermeasure kit: README.md, GUIDE_SMALL_ORGS.md, SECURITY_AUDIT.md, SHA256SUMS,
-     audit/, detections/, honeypot/, patch/, response/, tests/ and .github/
-   - the SADL review write-ups in sadl-review/: the four .md reports, README.md, SHA256SUMS and the package PDF (sadl-review/sadl-review-package-public.pdf)
-   - the new work in sadl-review/sadl-lite/
-   Third-party IOC values in detections/ keep the attribution to their published sources.
-
-2. Copyright (c) 2026 Junhan Sun, Hao Zhao, and Guofeng Zhang. MIT License, see sadl-review/LICENSE-UPSTREAM-MIT.txt.
-   Covers the portions of sadl-review/sadl-lite/ derived from zju3dv/SADL (https://github.com/zju3dv/SADL),
-   the Supply-Aware Demand Loss that sadl-lite implements.
-   Keep this notice, together with the notice in 1, in any copy of sadl-lite.
-
-sadl-review/ is a separate machine-learning paper review. It is not part of the NemesIIS kit.
+The separate SADL paper review that used to sit in sadl-review/ now lives in its own repository:
+https://github.com/trueTKactual/sadl-review
