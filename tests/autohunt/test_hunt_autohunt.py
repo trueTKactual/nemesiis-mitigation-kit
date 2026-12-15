@@ -3,7 +3,7 @@
 Runs the baseline hunt script (repo HEAD) and the updated script with pwsh on Linux, where Windows-only checks skip.
 Usage: python3 test_hunt_autohunt.py --pwsh /path/to/pwsh --kit <repo root with updated script> --baseline-script <HEAD script> --baseline-csv <HEAD curated csv>
 """
-import argparse, hashlib, json, os, shutil, subprocess, tempfile
+import argparse, csv, hashlib, json, os, shutil, subprocess, tempfile
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--pwsh', required=True)
@@ -74,13 +74,32 @@ cn, jn = run(NEW, basecsv, [W], 'new-old')
 key = lambda j: sorted((f['Id'], f['Severity'], f['Check'], f['Evidence']) for f in j['Findings'])
 missing = [k for k in key(jb) if k not in key(jn)]
 extra = [k for k in key(jn) if k not in key(jb)]
-rec('H-1 every HEAD-script finding is still reported unchanged by the updated script (old curated CSV)', not missing and cb == cn, f'exit {cb} vs {cn}; missing {len(missing)}; added by new checks: ' + ' || '.join(f'{k[0]} {k[1]} {k[2]}' for k in extra))
+# Alert-flood hardening (deliberate change): an H13 domain/URL TEXT hit that HEAD reported High per file is now one
+# Medium finding per indicator. Such a HEAD finding counts as kept if its file path is named in a Medium text finding.
+TEXT_OLD = 'File contains a published IOC domain or URL'
+# Coverage lists EVERY file that mentions each indicator (' | '-separated exact full paths), so a file that is neither
+# first nor last in the deduplicated evidence still counts. Paths are compared exactly, never as substrings.
+text_files = set()
+for c in jn['Coverage']:
+    if c['Id'] == 'H13' and (c['Area'].startswith('Text-hit files for ') or c['Area'].startswith('Text-hit files (High, excluded-folder scripts) for ')):
+        text_files.update(x for x in c['Status'].split(' | ') if x)
+def head_text_path(evd):
+    # HEAD evidence: '<full path>: <indicators>'
+    return evd.rsplit(': ', 1)[0]
+downgraded = [k for k in missing if k[0] == 'H13' and k[1] == 'High' and k[2] == TEXT_OLD and head_text_path(k[3]) in text_files]
+lost = [k for k in missing if k not in downgraded]
+rec('H-1 every HEAD-script finding is still reported by the updated script (HEAD curated CSV); H13 text hits may move from High to Medium (alert-flood hardening)', not lost and cb == cn and not [k for k in lost if k[1] in ('High', 'Critical')], f'exit {cb} vs {cn}; lost {len(lost)}; lost High/Critical {len([k for k in lost if k[1] in ("High", "Critical")])}; H13 text hits now Medium: {len(downgraded)}; added by new checks: ' + ' || '.join(f'{k[0]} {k[1]} {k[2]}' for k in extra))
 rec('H-2 existing SHA-256 match still reported by updated script', len(finds(jn, 'H12', 'SHA-256')) == 1 and len(finds(jb, 'H12', 'SHA-256')) == 1)
 cov_b = [c for c in jb['Coverage'] if c['Area'] == 'IOC list loaded'][0]['Status']
 cov_n = [c for c in jn['Coverage'] if c['Area'] == 'IOC list loaded'][0]['Status']
 rec('H-3 existing "IOC list loaded" coverage line (IPs, user agents, SHA-256) unchanged', cov_b == cov_n, cov_n)
 old_ids = {(f['Id']) for f in jn['Findings']}
-rec('H-4 with the old curated CSV, no sihosts.exe/iis.exe name findings (names come only from filename rows)', not any('sihosts' in f['Evidence'].lower() or 'iis.exe' in f['Evidence'].lower() for f in finds(jn, 'H13')))
+# Baseline CSV = HEAD curated CSV. Since 1e618b6 it carries the Autohunt filename rows (sihosts.exe, iis.exe), so the
+# HEAD script already reports those name hits. H-4 checks the updated script reports exactly the same H13 name findings.
+nb = sorted(f['Evidence'] for f in finds(jb, 'H13', 'IOC file name'))
+nn = sorted(f['Evidence'] for f in finds(jn, 'H13', 'IOC file name'))
+base_has_ah = any(r['type'] == 'filename' and r['value'].strip().lower() in ('sihosts.exe', 'iis.exe') for r in csv.DictReader(open(a.baseline_csv)))
+rec('H-4 H13 file-name findings identical to the HEAD baseline (with the HEAD CSV, which includes the Autohunt filename rows)', nb == nn and (not base_has_ah or len(nb) > 0), f'baseline CSV has Autohunt filename rows: {base_has_ah}; HEAD {len(nb)}, updated {len(nn)}; same: {nb == nn}')
 
 # 2. updated script with updated curated csv
 c2, j2 = run(NEW, NEWCSV, [W], 'new-new')
@@ -112,7 +131,7 @@ rec('H-15 fixture files still present after runs', len(before) == 6, str(len(bef
 # 4b. H13 URL boundary checks
 c5, j5 = run(NEW, NEWCSV, [ub], 'new-urlb')
 tx5 = finds(j5, 'H13', 'IOC domain or URL')
-def flagged(name): return any(('/' + name) in f['Evidence'].split(': ')[0] for f in tx5)
+def flagged(name): return any(('/' + name + ':') in f['Evidence'] for f in tx5)  # deduplicated evidence names path:line after 'first'/'last'/'seen at'
 u5 = ' | '.join(f['Evidence'] for f in tx5)
 for nm_, why in [('bak.txt', '.bak suffix'), ('longer.txt', 'continued by letter, / or -'), ('prefix.txt', 'longer host/IP before it')]:
     rec(f'H-18 URL substring not flagged: {nm_} ({why})', not flagged(nm_), u5)

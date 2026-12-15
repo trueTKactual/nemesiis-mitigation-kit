@@ -31,6 +31,22 @@ Collect these to storage that is **not** on the server. Record who collected wha
 | Hunt and audit reports (JSON/HTML, plus the .sha256 file) | Your record of what was found. They can quote command lines, IP addresses and user names from your logs, so store them as sensitive evidence | this kit |
 Then run the kit's YARA and Sigma/KQL content over the copies, not the live server (detections/).
 
+### Hunt report: H13 indicator text: severity, deduplication, domain matching and exclusions
+
+H13 looks for the curated `filename`, `domain` and `url` IOC rows. To stop someone flooding the report by stuffing logs or files with indicator mentions, H13 works like this:
+
+- **Severity.** A domain or URL found only in file or log **text** is **Medium**: a mention is not proof that anything ran or connected. **High** stays for evidence of execution or connection: a file whose **name** matches a `filename` IOC, a **running process command line** that contains an IOC domain, an IOC domain in the **local DNS resolver cache** (raised from Medium), and an **Established TCP connection** to an address that the DNS cache maps to an IOC domain (new check). TCP connections are grouped by remote IP and port with a count; connections that are closed or closing (TimeWait, CloseWait and similar) are Medium. **False positives:** if an IOC domain is hosted on a shared CDN or shared hosting IP, unrelated sites on the same IP can cause false Highs, so confirm the connection belongs to the IOC domain. `-DnsCacheAsMedium` reports DNS resolver cache hits as Medium instead of High, for analyst workstations, scanners and sandboxes that look indicators up. The DNS cache and connection checks run on Windows only.
+- **Deduplication.** Repeated text hits on the same indicator become **one** Medium finding. It shows the occurrence count, the number of files, and the first and last place seen, as `path:line`. The coverage section lists every file that mentions each indicator.
+- **Whole domains only.** Domains match on DNS label boundaries. The IOC domain itself and its subdomains match, so `a.watchtowr.com` matches `watchtowr.com`, and a trailing-dot name such as `watchtowr.com.` also matches. Look-alikes do not match: `notwatchtowr.com`, `watchtowr.com.evil.tld`, `watchtowr.com-evil.net`. URL matching keeps its own token boundaries, so `45.86.68.64/1.ps1` does not match `45.86.68.64/1.ps1.bak`.
+- **Default exclusions (document files only).** Inside the kit's own folder, the `-OutputDir` report folder, and any folder named `threat-intel`, `threat_intel`, `threatintel`, `ioc`, `iocs`, `indicators`, `docs` or `documentation`, the H13 text scan skips **document-type files only**: `.md`, `.txt`, `.pdf`, `.csv`, `.json`, `.html`, `.htm`, `.docx`, `.doc`, `.rtf`, `.xml`, `.ini`, `.yaml`, `.yml` and similar. Threat-intel feeds, IOC lists and write-ups quote indicators, which is why those documents are skipped.
+  - Scripts and executables in those folders are still text-scanned, and a hit there is **High**, the severity used before this hardening: `.ps1`, `.psm1`, `.bat`, `.cmd`, `.vbs`, `.js`, `.aspx`, `.asp`, `.ashx`, `.php`, `web.config`, and strings from `.exe` and `.dll`. A payload dropped into a folder named `docs` is therefore not hidden. `.exe` and `.dll` strings are scanned only inside these folders.
+  - Log files (`.log`) are never skipped by a folder-name exclusion, so IIS logs under a custom path are still checked.
+  - File-name matches are checked in every folder.
+  - `-H13ExcludeDir <folder>[,<folder>]` skips more folders, including every file type in them.
+  - `-H13IncludeDir <folder>[,<folder>]` scans folders that a default exclusion would skip.
+  - `-H13NoDefaultExclusions` turns off the default exclusions. `-OutputDir` is always skipped.
+  - If you suspect a compromise, also run with `-H13NoDefaultExclusions` so that documents in excluded folders are reviewed too.
+
 ## 3. Eradicate
 Cleaning a server in place is risky. Attackers wrote web shells, scheduled tasks, IFEO keys and cache-loaded DLLs, and some ran only in memory [1][2][4]. **Rebuild is the default** for any server with a Critical hunt finding, any encrypted files, or any Exchange/SharePoint server that ran as SYSTEM.
 If a clean rebuild is truly impossible, and only after evidence is saved:

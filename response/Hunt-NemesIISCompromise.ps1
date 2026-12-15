@@ -25,8 +25,10 @@
       H11  IIS logs: NemesIIS request shapes, published IOC IPs / user agents, requests for known shell names
       H12  SHA-256 and SHA-1 of every suspicious file against the kit's curated IOC list
       H13  Files named in 'filename' IOC rows (for example the NemesIIS Autohunt worm names sihosts.exe and iis.exe)
-           in web roots, ProgramData, Temp, Public and the ASP.NET cache; IOC domain/URL text in those files' contents
-           and in the command lines of running processes; IOC domains in the local DNS resolver cache
+           in web roots, ProgramData, Temp, Public and the ASP.NET cache (High); whole-domain / URL mentions in file and
+           log text (Medium, deduplicated per indicator with a count and first/last path:line); IOC domains in the
+           command lines of running processes, the local DNS resolver cache, and live TCP connections to addresses the
+           DNS cache maps to an IOC domain (High)
 
     A clean result is NOT proof of a clean server: attackers delete files, timestomp, and run in memory only
     (Unit 42, Elastic). Treat findings as leads for a human investigator; see response\RESPONSE_PLAYBOOK.md.
@@ -38,6 +40,10 @@
 .PARAMETER MaxLogMBPerFile  Skip IIS log files larger than this many MB. Default 512.
 .PARAMETER MaxEvents   Most events to read from each event log query. Default 50000.
 .PARAMETER SkipLogScan Skip the IIS log scan (H11).
+.PARAMETER H13ExcludeDir  More folders that H13 skips (in addition to the defaults).
+.PARAMETER H13IncludeDir  Folders that H13 scans even if a default exclusion covers them.
+.PARAMETER H13NoDefaultExclusions  Do not apply the default H13 exclusions (kit folder, threat-intel/IOC folders, docs). -OutputDir is always skipped.
+.PARAMETER DnsCacheAsMedium  Report H13 DNS resolver cache hits as Medium instead of High (for analyst workstations, scanners and sandboxes that look up indicators).
 
 .NOTES
     Kit: NemesIIS countermeasure kit (Dec 14, 2026). Defensive use only. Works on Windows PowerShell 4.0+
@@ -55,7 +61,11 @@ param(
     [string]$IocCsv = '',
     [int]$MaxLogMBPerFile = 512,
     [int]$MaxEvents = 50000,
-    [switch]$SkipLogScan
+    [switch]$SkipLogScan,
+    [string[]]$H13ExcludeDir = @(),
+    [string[]]$H13IncludeDir = @(),
+    [switch]$H13NoDefaultExclusions,
+    [switch]$DnsCacheAsMedium
 )
 
 Set-StrictMode -Version 2.0
@@ -459,60 +469,217 @@ if (-not $SkipLogScan) {
 # ------------------------------------------------------------------ H13 IOC file names, and IOC domain/URL text (curated sha1/filename/domain/url rows)
 # File names are matched exactly (case-insensitive), so sihosts.exe matches but sihost.exe and iis.exe.log do not.
 # Windows system folders are skipped: some published file-name IOCs are ordinary Windows tool names (for example HOSTNAME.EXE).
+# Alert-flood hardening:
+#   Severity: a domain or URL found only in file or log TEXT is Medium (a mention is not proof of execution or connection).
+#             High stays for evidence of execution or connection: file-name matches, running process command lines,
+#             the local DNS resolver cache, and live TCP connections to an address the DNS cache maps to an IOC domain.
+#   Dedup:    repeated text hits on the same indicator become ONE Medium finding with the occurrence count and the first
+#             and last place seen (file path and line number).
+#   Matching: whole domains only, on DNS label boundaries. The IOC domain itself and its subdomains match
+#             (a.watchtowr.com matches watchtowr.com); notwatchtowr.com and watchtowr.com.evil.tld do not.
+#   Exclusions: inside the kit's own folder, -OutputDir, and folders named threat-intel, threat_intel, threatintel, ioc,
+#             iocs, indicators, docs or documentation, the H13 TEXT scan skips DOCUMENT-type files only (.md, .txt, .pdf,
+#             .csv, .json, .html, .htm, .docx, .doc, .rtf, .xml, .ini, .yaml, .yml and similar). Scripts, executables,
+#             server-side pages and web.config in those folders are still text-scanned, and a hit there is High (the
+#             severity before this hardening), so a payload dropped into a folder named docs is not hidden.
+#             Log files (.log) are never skipped by a folder-name exclusion. -OutputDir is always skipped entirely.
+#             -H13NoDefaultExclusions turns the defaults off; -H13ExcludeDir adds folders (its files are skipped whatever
+#             their type, as the user asked); -H13IncludeDir scans named folders even if a default exclusion covers them.
 if ($iocFileName.Count -gt 0 -or $iocDomain.Count -gt 0 -or $iocUrl.Count -gt 0) {
     $h13Dirs = New-Object System.Collections.Generic.List[string]
     foreach ($d in @($roots) + @("$env:ProgramData", "$env:PUBLIC") + @($tempDirs) + @($tmpRoots)) { if ($d) { $h13Dirs.Add($d) } }
+    if (-not $SkipLogScan) { foreach ($d in @($logDirs)) { if ($d) { $h13Dirs.Add($d) } } }
     $sysRx = '(?i)\\Windows\\(System32|SysWOW64|WinSxS|servicing)\\'
-    $seen13 = @{}; $nameHits = 0; $textHits = 0; $examined13 = 0
+    $seen13 = @{}; $nameHits = 0; $textHits = 0; $textOcc = 0; $examined13 = 0; $excluded13 = 0
     $domNeedles = @($iocDomain.Keys)
     $urlNeedles = @($iocUrl.Keys | ForEach-Object { ($_ -replace '^(?i)https?://', '') } | Where-Object { $_.Length -ge 8 })
+
+    # exclusion list
+    $kitRoot13 = $null
+    $here13 = $PSScriptRoot; if (-not $here13 -and $MyInvocation.MyCommand.Path) { $here13 = Split-Path -Parent $MyInvocation.MyCommand.Path }
+    if ($here13) { $kitRoot13 = Split-Path -Parent $here13 }
+    $exclPaths = New-Object System.Collections.Generic.List[string]
+    $exclNames = @()
+    if (-not $H13NoDefaultExclusions) {
+        if ($kitRoot13) { $exclPaths.Add($kitRoot13) }
+        $exclNames = @('threat-intel', 'threat_intel', 'threatintel', 'ioc', 'iocs', 'indicators', 'docs', 'documentation')
+    }
+    if ($OutputDir) { $exclPaths.Add($OutputDir) }
+    foreach ($x in @($H13ExcludeDir)) { if ($x) { $exclPaths.Add($x) } }
+    $inclPaths = @(@($H13IncludeDir) | Where-Object { $_ } | ForEach-Object { try { [IO.Path]::GetFullPath($_) } catch { $_ } })
+    $docExt13 = @('.md', '.markdown', '.txt', '.pdf', '.csv', '.json', '.html', '.htm', '.docx', '.doc', '.rtf', '.xml', '.ini', '.yaml', '.yml', '.rst', '.odt')
+    # returns '' (scan, Medium), 'skip' (do not text-scan) or 'high' (scan, report High: script/executable in a default-excluded folder)
+    function Test-H13Excluded([string]$Full) {
+        $ext = [IO.Path]::GetExtension($Full).ToLowerInvariant()
+        $isDoc = $docExt13 -contains $ext
+        $isLog = $ext -eq '.log'
+        foreach ($i in $inclPaths) {
+            $ip = $i.TrimEnd('\', '/')
+            if ($Full -eq $i -or $Full.StartsWith($ip + '\', [StringComparison]::OrdinalIgnoreCase) -or $Full.StartsWith($ip + '/', [StringComparison]::OrdinalIgnoreCase)) { return '' }
+        }
+        # -OutputDir: always skipped
+        if ($OutputDir) {
+            $od = $OutputDir; try { $od = [IO.Path]::GetFullPath($OutputDir) } catch { Write-Verbose $_.Exception.Message }
+            $od = $od.TrimEnd('\', '/')
+            if ($Full.StartsWith($od + '\', [StringComparison]::OrdinalIgnoreCase) -or $Full.StartsWith($od + '/', [StringComparison]::OrdinalIgnoreCase)) { return 'skip' }
+        }
+        # user-added exclusions: skip whatever the type
+        foreach ($x in @($H13ExcludeDir)) {
+            if (-not $x) { continue }
+            $xf = $x; try { $xf = [IO.Path]::GetFullPath($x) } catch { Write-Verbose $_.Exception.Message }
+            $xf = $xf.TrimEnd('\', '/')
+            if ($Full.StartsWith($xf + '\', [StringComparison]::OrdinalIgnoreCase) -or $Full.StartsWith($xf + '/', [StringComparison]::OrdinalIgnoreCase)) { return 'skip' }
+        }
+        $inDefault = $false
+        if (-not $H13NoDefaultExclusions) {
+            if ($kitRoot13) {
+                $kr = $kitRoot13.TrimEnd('\', '/')
+                if ($Full.StartsWith($kr + '\', [StringComparison]::OrdinalIgnoreCase) -or $Full.StartsWith($kr + '/', [StringComparison]::OrdinalIgnoreCase)) { $inDefault = $true }
+            }
+            if (-not $inDefault -and $exclNames.Count -gt 0) {
+                foreach ($seg in ((Split-Path -Parent $Full) -split '[\\/]')) { if ($seg -and ($exclNames -contains $seg.ToLowerInvariant())) { $inDefault = $true; break } }
+            }
+        }
+        if (-not $inDefault) { return '' }
+        if ($isLog) { return '' }
+        if ($isDoc) { return 'skip' }
+        return 'high'
+    }
+
+    # whole-domain regex: label boundary before (no letter, digit, hyphen, underscore or a dot that continues a name),
+    # optional subdomains, and after it no letter, digit, hyphen, underscore, or a dot followed by another label.
+    $domRx = @{}
+    foreach ($dn in $domNeedles) { $domRx[$dn] = New-Object System.Text.RegularExpressions.Regex ('(?i)(?<![A-Za-z0-9_-])(?:[A-Za-z0-9_-]+\.)*' + [regex]::Escape($dn) + '(?![A-Za-z0-9_-])(?!\.[A-Za-z0-9_-])') }
+    $urlRx = @{}
+    foreach ($un in $urlNeedles) { $urlRx[$un] = New-Object System.Text.RegularExpressions.Regex ('(?i)(?<![A-Za-z0-9._-])' + [regex]::Escape($un) + '(?![A-Za-z0-9._~%/+-])') }
+    # text hits aggregated per indicator: count, first and last place (path:line)
+    $agg = [ordered]@{}
+    $aggHigh = [ordered]@{}   # text hits in scripts/executables inside default-excluded folders: High
+    function Add-TextHit([string]$Indicator, [string]$Where, [string]$File, [switch]$High) {
+        $tbl = if ($High) { $aggHigh } else { $agg }
+        if (-not $tbl.Contains($Indicator)) { $tbl[$Indicator] = [pscustomobject]@{ Count = 0; First = $Where; Last = $Where; Files = (New-Object System.Collections.Generic.List[string]) } }
+        $a = $tbl[$Indicator]; $a.Count++; $a.Last = $Where
+        if (-not $a.Files.Contains($File)) { $a.Files.Add($File) }
+    }
+    function Get-H13Strings([string]$Path) {
+        # printable ASCII and UTF-16LE strings (6+ chars) from a binary, like the 'strings' tool; read-only
+        $bytes = [IO.File]::ReadAllBytes($Path)
+        $t1 = [Text.Encoding]::ASCII.GetString($bytes); $t2 = [Text.Encoding]::Unicode.GetString($bytes)
+        $out = New-Object System.Collections.Generic.List[string]
+        foreach ($m in [regex]::Matches($t1, '[\x20-\x7e]{6,}')) { $out.Add($m.Value) }
+        foreach ($m in [regex]::Matches($t2, '[\x20-\x7e]{6,}')) { $out.Add($m.Value) }
+        return $out.ToArray()
+    }
+
     foreach ($d in ($h13Dirs | Sort-Object -Unique)) {
         foreach ($f in (Get-ItemListSafe $d '*' -Recurse)) {
             if ($f.PSIsContainer -or $seen13.ContainsKey($f.FullName)) { continue }
             $seen13[$f.FullName] = 1
             if ($f.FullName -match $sysRx) { continue }
             $examined13++
+            $exMode13 = Test-H13Excluded $f.FullName
+            if ($exMode13 -eq 'skip') { $excluded13++ }
             $n = $f.Name.ToLowerInvariant()
             if ($iocFileName.ContainsKey($n)) {
                 $nameHits++
                 Add-Finding 'H13' 'High' 'File name matches a published IOC file name' ('{0} ({1:u}): {2}' -f $f.FullName, $f.LastWriteTime, $iocFileName[$n]) 'Kit'
                 $SuspectFiles.Add($f.FullName)
             }
-            if (($domNeedles.Count + $urlNeedles.Count) -gt 0 -and $f.Length -lt 5MB -and $n -match '\.(ps1|bat|cmd|vbs|js|txt|config|aspx|ashx|xml|json|ini|log)$') {
-                $txt = $null; try { $txt = [IO.File]::ReadAllText($f.FullName) } catch { Write-Verbose $_.Exception.Message }
-                if ($txt) {
-                    $hitD = @($domNeedles | Where-Object { $txt -match ('(?i)(^|[^A-Za-z0-9.-])([A-Za-z0-9-]+\.)*' + [regex]::Escape($_) + '(?![A-Za-z0-9.-])') })
-                    # URL match needs boundaries: not part of a longer host before it, and not continued by a path/file-name
-                    # character after it (so 45.86.68.64/1.ps1 does not match 45.86.68.64/1.ps1.bak). A query (?), fragment (#),
-                    # quote, space or end of text after the URL still counts.
-                    $hitU = @($urlNeedles | Where-Object { $txt -match ('(?i)(?<![A-Za-z0-9._-])' + [regex]::Escape($_) + '(?![A-Za-z0-9._~%/+-])') })
-                    if ($hitD.Count + $hitU.Count -gt 0) {
-                        $textHits++
-                        Add-Finding 'H13' 'High' 'File contains a published IOC domain or URL' ('{0}: {1}' -f $f.FullName, ((@($hitD) + @($hitU) | ForEach-Object { [string]$_ } | Select-Object -First 5) -join ', ')) 'Kit'
-                        $SuspectFiles.Add($f.FullName)
+            $binExt13 = $n -match '\.(exe|dll)$'
+            $scanExt13 = $n -match '\.(ps1|psm1|psd1|bat|cmd|vbs|vbe|js|jse|wsf|hta|txt|config|aspx|asp|ashx|asmx|php|xml|json|ini|log)$'
+            # binaries are string-scanned only inside default-excluded folders (where scripts are checked at High)
+            if ($exMode13 -ne 'skip' -and ($domNeedles.Count + $urlNeedles.Count) -gt 0 -and $f.Length -lt 5MB -and ($scanExt13 -or ($binExt13 -and $exMode13 -eq 'high'))) {
+                $lines = $null
+                try { if ($binExt13) { $lines = @(Get-H13Strings $f.FullName) } else { $lines = [IO.File]::ReadAllLines($f.FullName) } } catch { Write-Verbose $_.Exception.Message }
+                if ($lines) {
+                    $fileHit = $false
+                    for ($li = 0; $li -lt $lines.Length; $li++) {
+                        $txt = $lines[$li]; if (-not $txt) { continue }
+                        $where = '{0}:{1}' -f $f.FullName, ($li + 1)
+                        $hi = ($exMode13 -eq 'high')
+                        foreach ($dn in $domNeedles) { $c = $domRx[$dn].Matches($txt).Count; for ($k = 0; $k -lt $c; $k++) { Add-TextHit $dn $where $f.FullName -High:$hi; $fileHit = $true } }
+                        foreach ($un in $urlNeedles) { $c = $urlRx[$un].Matches($txt).Count; for ($k = 0; $k -lt $c; $k++) { Add-TextHit ('url:' + $un) $where $f.FullName -High:$hi; $fileHit = $true } }
                     }
+                    if ($fileHit) { $textHits++; $SuspectFiles.Add($f.FullName) }
                 }
             }
         }
     }
-    Add-Coverage 'H13' 'Files examined for IOC file names / domain-URL text' ('{0}; name hits {1}; text hits {2}' -f $examined13, $nameHits, $textHits)
+    foreach ($ind in @($agg.Keys)) {
+        $a = $agg[$ind]; $textOcc += $a.Count
+        $label = $ind -replace '^url:', ''
+        $places = if ($a.Count -eq 1 -or $a.First -eq $a.Last) { 'seen at {0}' -f $a.First } else { 'first {0}; last {1}' -f $a.First, $a.Last }
+        Add-Finding 'H13' 'Medium' 'File or log text mentions a published IOC domain or URL' ('{0}: {1} occurrence(s) in {2} file(s); {3}. Text mention only (Medium); look for execution or connection evidence.' -f $label, $a.Count, $a.Files.Count, $places) 'Kit'
+        # coverage lists EVERY file that mentions the indicator (exact full paths, separated by ' | '), not only first and last
+        Add-Coverage 'H13' ('Text-hit files for ' + $label) ($a.Files -join ' | ')
+    }
+    foreach ($ind in @($aggHigh.Keys)) {
+        $a = $aggHigh[$ind]; $textOcc += $a.Count
+        $label = $ind -replace '^url:', ''
+        $places = if ($a.Count -eq 1 -or $a.First -eq $a.Last) { 'seen at {0}' -f $a.First } else { 'first {0}; last {1}' -f $a.First, $a.Last }
+        Add-Finding 'H13' 'High' 'Script or executable in a default-excluded folder contains a published IOC domain or URL' ('{0}: {1} occurrence(s) in {2} file(s); {3}.' -f $label, $a.Count, $a.Files.Count, $places) 'Kit'
+        Add-Coverage 'H13' ('Text-hit files (High, excluded-folder scripts) for ' + $label) ($a.Files -join ' | ')
+    }
+    Add-Coverage 'H13' 'Files examined for IOC file names / domain-URL text' ('{0}; name hits {1}; files with text hits {2}; text occurrences {3} in {4} indicator(s); text scan skipped by H13 exclusions {5}' -f $examined13, $nameHits, $textHits, $textOcc, $agg.Count, $excluded13)
+    Add-Coverage 'H13' 'H13 exclusions' ('{0}; folder names {1}; added {2}; included anyway {3}' -f (($exclPaths | ForEach-Object { $_ }) -join '; '), ($exclNames -join ','), (@($H13ExcludeDir) -join ','), (@($H13IncludeDir) -join ','))
+
     if ($domNeedles.Count -gt 0) {
         $pl = @(); try { $pl = @(Get-CimInstance Win32_Process -ErrorAction Stop) } catch { $pl = @() }
         $procHits = 0
         foreach ($p in $pl) {
             $cmd = [string]$p.CommandLine; if (-not $cmd) { continue }
-            $hitD = @($domNeedles | Where-Object { $cmd -match ('(?i)(^|[^A-Za-z0-9.-])([A-Za-z0-9-]+\.)*' + [regex]::Escape($_) + '(?![A-Za-z0-9.-])') })
+            $hitD = @($domNeedles | Where-Object { $domRx[$_].IsMatch($cmd) })
             if ($hitD.Count -gt 0) { $procHits++; Add-Finding 'H13' 'High' 'Running process command line contains a published IOC domain' ('PID {0} {1}: {2} [{3}]' -f $p.ProcessId, $p.Name, $cmd, ($hitD -join ', ')) 'Kit' }
         }
         Add-Coverage 'H13' 'Running processes checked for IOC domains' ('{0} processes, {1} hits' -f $pl.Count, $procHits)
+        $dnsMap = @{}   # IP -> IOC domain (or subdomain) it resolved to, from the local DNS cache
         if (Get-Command Get-DnsClientCache -ErrorAction SilentlyContinue) {
             try {
                 $dns = @(Get-DnsClientCache -ErrorAction Stop)
-                $dnsHits = @($dns | Where-Object { $e = ([string]$_.Entry).ToLowerInvariant().TrimEnd('.'); @($domNeedles | Where-Object { $e -eq $_ -or $e.EndsWith('.' + $_) }).Count -gt 0 })
-                foreach ($x in $dnsHits) { Add-Finding 'H13' 'Medium' 'Published IOC domain in the local DNS resolver cache' ([string]$x.Entry) 'Kit' }
-                Add-Coverage 'H13' 'DNS resolver cache entries checked' ('{0} entries, {1} hits' -f $dns.Count, $dnsHits.Count)
+                $dnsAgg = [ordered]@{}
+                foreach ($x in $dns) {
+                    $e = ([string]$x.Entry).ToLowerInvariant().TrimEnd('.')
+                    $m = @($domNeedles | Where-Object { $e -eq $_ -or $e.EndsWith('.' + $_) })
+                    if ($m.Count -gt 0) {
+                        $key = $m[0]; if (-not $dnsAgg.Contains($key)) { $dnsAgg[$key] = New-Object System.Collections.Generic.List[string] }
+                        if (-not $dnsAgg[$key].Contains([string]$x.Entry)) { $dnsAgg[$key].Add([string]$x.Entry) }
+                        $ipd = [string]$x.Data; if ($ipd) { $dnsMap[$ipd] = $e }
+                    }
+                }
+                $dnsSev = if ($DnsCacheAsMedium) { 'Medium' } else { 'High' }
+                foreach ($key in @($dnsAgg.Keys)) { Add-Finding 'H13' $dnsSev 'Published IOC domain in the local DNS resolver cache' ('{0}: {1} cache entry(ies): {2}' -f $key, $dnsAgg[$key].Count, ($dnsAgg[$key] -join ', ')) 'Kit' }
+                Add-Coverage 'H13' 'DNS resolver cache entries checked' ('{0} entries, {1} IOC domain(s) hit' -f $dns.Count, $dnsAgg.Count)
             } catch { Add-Coverage 'H13' 'DNS resolver cache' ('not readable: {0}' -f $_.Exception.Message) }
         } else { Add-Coverage 'H13' 'DNS resolver cache' 'Get-DnsClientCache not available' }
+        if ($dnsMap.Count -gt 0 -and (Get-Command Get-NetTCPConnection -ErrorAction SilentlyContinue)) {
+            try {
+                $conns = @(Get-NetTCPConnection -ErrorAction Stop | Where-Object { $dnsMap.ContainsKey([string]$_.RemoteAddress) })
+                # Dedup by remote IP + remote port, with a count. Only Established connections are reported as "Live" (High).
+                # Connections in other states (TimeWait, CloseWait, FinWait*, LastAck, Closing, ...) are closed or closing: Medium.
+                # FALSE POSITIVES: an IOC domain hosted on a shared CDN or shared hosting IP means unrelated sites on the same
+                # IP are flagged too. Confirm the connection belongs to the IOC domain (process, SNI, proxy logs) before acting.
+                $tcpAgg = [ordered]@{}
+                foreach ($c in $conns) {
+                    $k = '{0}|{1}' -f $c.RemoteAddress, $c.RemotePort
+                    if (-not $tcpAgg.Contains($k)) { $tcpAgg[$k] = [pscustomobject]@{ IP = [string]$c.RemoteAddress; Port = [string]$c.RemotePort; Domain = $dnsMap[[string]$c.RemoteAddress]; Total = 0; Established = 0; States = (New-Object System.Collections.Generic.List[string]); Pids = (New-Object System.Collections.Generic.List[string]) } }
+                    $t = $tcpAgg[$k]; $t.Total++
+                    $st = [string]$c.State
+                    if ($st -eq 'Established') { $t.Established++ }
+                    if (-not $t.States.Contains($st)) { $t.States.Add($st) }
+                    $pd = [string]$c.OwningProcess; if (-not $t.Pids.Contains($pd)) { $t.Pids.Add($pd) }
+                }
+                $cdnNote = 'Note: shared CDN/hosting IPs can cause false Highs; confirm the connection belongs to the IOC domain.'
+                foreach ($k in @($tcpAgg.Keys)) {
+                    $t = $tcpAgg[$k]
+                    if ($t.Established -gt 0) {
+                        Add-Finding 'H13' 'High' 'Live TCP connection to an address the DNS cache maps to a published IOC domain' ('{0}:{1} ({2}): {3} connection(s), {4} established; states {5}; PID(s) {6}. {7}' -f $t.IP, $t.Port, $t.Domain, $t.Total, $t.Established, ($t.States -join ','), ($t.Pids -join ','), $cdnNote) 'Kit'
+                    } else {
+                        Add-Finding 'H13' 'Medium' 'Closed or closing TCP connection to an address the DNS cache maps to a published IOC domain' ('{0}:{1} ({2}): {3} connection(s), none established; states {4}; PID(s) {5}. {6}' -f $t.IP, $t.Port, $t.Domain, $t.Total, ($t.States -join ','), ($t.Pids -join ','), $cdnNote) 'Kit'
+                    }
+                }
+                Add-Coverage 'H13' 'Live TCP connections checked against IOC domains in the DNS cache' ('{0} connections, {1} remote IP:port pair(s)' -f $conns.Count, $tcpAgg.Count)
+            } catch { Add-Coverage 'H13' 'Live TCP connections' ('not readable: {0}' -f $_.Exception.Message) }
+        } else { Add-Coverage 'H13' 'Live TCP connections' 'not checked (no IOC domain in the DNS cache, or Get-NetTCPConnection not available)' }
     }
 }
 

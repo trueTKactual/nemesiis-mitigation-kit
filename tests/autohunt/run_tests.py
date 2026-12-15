@@ -233,7 +233,7 @@ rec('T9 curated CSV holds the 12 ESET Autohunt rows (appended, merged)', got == 
 rec('T9 curated CSV rows all cite an ESET Research source', all('x.com/ESETresearch' in r['source'] for r in ah))
 g = subprocess.run(['git', '-C', KIT, 'status', '--porcelain'], capture_output=True, text=True).stdout.strip()
 h = subprocess.run(['git', '-C', KIT, 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True).stdout.strip()
-rec('T10 kit repo HEAD is still 3231cbf (nothing committed)', h == '3231cbf', f'HEAD {h}; working tree: {g!r}')
+rec('T10 kit repo HEAD is 1e618b6, the published Autohunt commit (nothing committed since)', h == '1e618b6', f'HEAD {h}; working tree: {g!r}')
 
 print(f'\nTOTAL: {len(results)} checks, {len(results)-fails} passed, {fails} failed')
 sys.exit(1 if fails else 0)
