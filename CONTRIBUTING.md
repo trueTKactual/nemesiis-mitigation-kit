@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping improve the NemesIIS countermeasure kit, a defensive community stopgap for CVE-2026-142748. Our request is that you test the patch first, check that it's useful and meets your needs, then use it. If you don't like it, don't use it. If you need it, there it is.
+Thanks for helping improve the NemesIIS countermeasure kit, a defensive community stopgap for CVE-2026-142748. Our request is that you test the patch, check that it's useful and meets your needs, then use it. Check it first. If you don't like it, don't use it. If you need it, there you go.
 
 ## Ways to help
 

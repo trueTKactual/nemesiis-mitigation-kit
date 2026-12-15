@@ -1,6 +1,6 @@
 # Is our Windows web server safe from "NemesIIS"? A one-page guide
 
-For schools, clinics, town offices and small businesses with no IT staff. Dec 14, 2026. This is a **community guide**. Our request is that you test the patch first, check that it's useful and meets your needs, then use it. If you don't like it, don't use it. If you need it, there it is. It is a **stopgap, not a replacement** for Microsoft's update or for expert help.
+For schools, clinics, town offices and small businesses with no IT staff. Dec 14, 2026. This is a **community guide**. Our request is that you test the patch, check that it's useful and meets your needs, then use it. Check it first. If you don't like it, don't use it. If you need it, there you go. It is a **stopgap, not a replacement** for Microsoft's update or for expert help.
 
 ## What is it?
 NemesIIS is a serious security hole in Microsoft's web server software (IIS with ASP.NET). Criminals are using it right now to break in, steal passwords and lock files with ransomware. It can happen in seconds.
@@ -49,4 +49,4 @@ Call for help **now** if you see locked files, a ransom note, strange new accoun
 4. Schools: **K12 SIX** (soc@k12six.org). Town and county offices: **MS-ISAC** (soc@msisac.org, 866-787-4722). Water utilities: **WaterISAC** (866-H2O-ISAC). Clinics: **Health-ISAC** (+1 321-593-1470).
 The step-by-step plan for helpers is in response/RESPONSE_PLAYBOOK.md.
 
-*Prepared for the public by Thomas K. Morgan, II.* Our request is that you test the patch first, check that it's useful and meets your needs, then use it. If you don't like it, don't use it. If you need it, there it is.
+*Prepared for the public by Thomas K. Morgan, II.* Our request is that you test the patch, check that it's useful and meets your needs, then use it. Check it first. If you don't like it, don't use it. If you need it, there you go.

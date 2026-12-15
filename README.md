@@ -84,7 +84,7 @@ H13 looks for the curated `filename`, `domain` and `url` IOC rows. To stop someo
 See patch/README_PATCH.md and patch/PATCHING_GUIDE.md. **Patch first.** Microsoft's Dec 8, 2026 .NET Framework update and Dec 10, 2026 out-of-band Windows update are the fix. The mitigation is a stopgap for servers that can't patch yet and for Windows Server 2012 / 2012 R2.
 
 ## How we ask you to use it
-Our request is that you test the patch first, check that it's useful and meets your needs, then use it. If you don't like it, don't use it. If you need it, there it is.
+Our request is that you test the patch, check that it's useful and meets your needs, then use it. Check it first. If you don't like it, don't use it. If you need it, there you go.
 
 ## Tests
 The two GitHub Actions workflows in .github/workflows/ run on Windows Server 2022 and 2025 runners (IIS 10, ASP.NET 4.8, Windows PowerShell 5.1) on every push to main and on manual dispatch. See the Actions tab for current results. The "What was tested" and "Not tested" lists above say exactly what is and is not covered.
