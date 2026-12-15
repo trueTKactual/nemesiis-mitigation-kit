@@ -1,0 +1,28 @@
+title: 'NemesIIS Autohunt - Worm Payload Names sihosts.exe / iis.exe Started or Written on an IIS Server'
+id: 5b0e7c1a-3f42-4c8e-9a61-2d7f0e4b8a11
+status: experimental
+description: 'Detects process starts or file writes of sihosts.exe or iis.exe, the two file names ESET Research published for the NemesIIS Autohunt worm (Dec 14, 2026). sihosts.exe imitates the legitimate Windows sihost.exe (Shell Infrastructure Host, one "s"). iis.exe is not a Windows component (IIS runs as w3wp.exe). Names are easy to change; pair with the SHA-1 IoCs and the network rules.'
+references:
+    - https://x.com/ESETresearch/status/2132531270437507371
+author: NemesIIS countermeasure kit
+date: 2026-12-14
+tags:
+    - attack.execution
+    - attack.t1105
+    - attack.stealth
+    - attack.t1036.005
+    - cve.2026-142748
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_proc:
+        Image|endswith:
+            - '\sihosts.exe'
+            - '\iis.exe'
+    selection_cmd:
+        CommandLine|re: '(?i)(^|[\\/"\s=])(sihosts\.exe|iis\.exe)($|["\s><|&;)])'
+    condition: selection_proc or selection_cmd
+falsepositives:
+    - Third-party software legitimately named iis.exe (baseline per server)
+level: high

@@ -1,0 +1,23 @@
+title: 'NemesIIS Autohunt - Process or File Matching ESET SHA-1 IoCs'
+id: 5b0e7c1a-3f42-4c8e-9a61-2d7f0e4b8a15
+status: experimental
+description: 'Exact match on the two SHA-1 hashes ESET Research published for NemesIIS Autohunt: DC7354F29D4C16DD1311F0FE6CCA734D297C321B (sihosts.exe) and 9F958B7BC46E3F8CBF64A56523D261524F4F1D6E (iis.exe). Needs Sysmon with SHA1 in the Hash field (Sysmon HashAlgorithms setting). Hash rules are brittle.'
+references:
+    - https://x.com/ESETresearch/status/2132531270437507371
+author: NemesIIS countermeasure kit
+date: 2026-12-14
+tags:
+    - attack.t1105
+    - cve.2026-142748
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        Hashes|contains:
+            - 'SHA1=DC7354F29D4C16DD1311F0FE6CCA734D297C321B'
+            - 'SHA1=9F958B7BC46E3F8CBF64A56523D261524F4F1D6E'
+    condition: selection
+falsepositives:
+    - None expected
+level: critical

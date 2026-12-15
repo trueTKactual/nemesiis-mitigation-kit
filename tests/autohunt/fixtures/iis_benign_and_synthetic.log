@@ -1,0 +1,11 @@
+#Software: Microsoft Internet Information Services 10.0
+#Version: 1.0
+#Date: 2026-12-14 12:00:00
+#Fields: date time s-ip cs-method cs-uri-stem cs-uri-query s-port cs-username c-ip cs(User-Agent) sc-status sc-substatus sc-win32-status time-taken
+2026-12-14 12:00:01 10.0.0.5 GET /default.aspx - 443 - 198.51.100.7 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64) 200 0 0 12
+2026-12-14 12:00:02 10.0.0.5 GET /Content/site.css - 443 - 198.51.100.7 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64) 200 0 0 3
+2026-12-14 12:00:03 10.0.0.5 GET /files/Q4%20Report%20(final).txt - 443 - 198.51.100.8 Mozilla/5.0+(Macintosh) 200 0 0 4
+2026-12-14 12:00:04 10.0.0.5 GET /about.aspx - 443 - 198.51.100.9 Mozilla/5.0+(X11;+Linux+x86_64) 200 0 0 9
+2026-12-14 12:00:05 10.0.0.5 POST /api/submit id=12&name=iis.exe 443 - 198.51.100.10 Mozilla/5.0 200 0 0 20
+2026-12-14 12:05:00 10.0.0.5 GET /(X(A))/INERT-SHAPE/.../.../.../Windows/WinSxS/x86_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_4.0.0.0_none_0/default.aspx - 80 - 203.0.113.50 - 404 0 0 6
+2026-12-14 12:05:01 10.0.0.5 GET /:%E2%80%9D,1)%E2%80%A8INERT-SHAPE - 80 - 203.0.113.51 - 500 0 0 6

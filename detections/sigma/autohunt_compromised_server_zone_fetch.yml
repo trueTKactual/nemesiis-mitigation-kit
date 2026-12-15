@@ -1,0 +1,24 @@
+title: 'NemesIIS Autohunt - IIS Server Fetches Country IP Zone List (Possible Worm Node)'
+id: 5b0e7c1a-3f42-4c8e-9a61-2d7f0e4b8a16
+status: experimental
+description: 'Hunting rule. ESET Research says the worm downloads the selected country''s IP zone list from the legitimate www.ipdeny.com service before scanning a random /16 on ports 80 and 443. An IIS server contacting ipdeny.com is unusual and worth review. ipdeny.com is legitimate; this is not a block indicator.'
+references:
+    - https://x.com/ESETresearch/status/2132531268394926429
+author: NemesIIS countermeasure kit
+date: 2026-12-14
+tags:
+    - attack.reconnaissance
+    - attack.t1590.005
+    - cve.2026-142748
+logsource:
+    category: network_connection
+    product: windows
+detection:
+    selection_sub:
+        DestinationHostname|endswith: '.ipdeny.com'
+    selection_apex:
+        DestinationHostname: 'ipdeny.com'
+    condition: 1 of selection_*
+falsepositives:
+    - Administrators downloading GeoIP or firewall country lists from ipdeny.com
+level: medium

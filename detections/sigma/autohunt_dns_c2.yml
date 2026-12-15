@@ -1,0 +1,30 @@
+title: 'NemesIIS Autohunt - DNS Query for Published Worm C2 Domains'
+id: 5b0e7c1a-3f42-4c8e-9a61-2d7f0e4b8a14
+status: experimental
+description: 'Detects DNS queries (Sysmon 22 / DNS analytics) for jiancai008.com, zhzy999.net, trustx.cc or their subdomains, published by ESET Research as NemesIIS Autohunt C2 hosts.'
+references:
+    - https://x.com/ESETresearch/status/2132531270437507371
+author: NemesIIS countermeasure kit
+date: 2026-12-14
+tags:
+    - attack.command-and-control
+    - attack.t1071.004
+    - cve.2026-142748
+logsource:
+    category: dns_query
+    product: windows
+detection:
+    selection_sub:
+        QueryName|endswith:
+            - '.jiancai008.com'
+            - '.zhzy999.net'
+            - '.trustx.cc'
+    selection_apex:
+        QueryName:
+            - 'jiancai008.com'
+            - 'zhzy999.net'
+            - 'trustx.cc'
+    condition: selection_sub or selection_apex
+falsepositives:
+    - None expected on servers
+level: high

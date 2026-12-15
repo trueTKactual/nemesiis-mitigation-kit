@@ -600,3 +600,15 @@ domain,123872.xyz,TDGate C2 variant,https://www.threatray.com/blog/inside-the-ma
 string,Global\TdAgentSingleInstance,TDGate mutex,https://www.threatray.com/blog/inside-the-malware-deployed-through-nemesiis
 email,datahelper@cyberfear.com,Weaxor ransom contact,https://www.threatray.com/blog/inside-the-malware-deployed-through-nemesiis
 ip,198.211.104.54,"Sorry ransomware loader source/payload host (data.js); seen on Lupovis sensors 11 Dec 22:18 UTC; same IP Sophos lists for .sorry C2",https://www.lupovis.io/blog/nemesiis-sorry-ransomware-loader
+sha1,dc7354f29d4c16dd1311f0fe6cca734d297c321b,NemesIIS Autohunt: sihosts.exe (ESET Research thread 9/10),https://x.com/ESETresearch/status/2132531270437507371
+sha1,9f958b7bc46e3f8cbf64a56523d261524f4f1d6e,NemesIIS Autohunt: iis.exe (ESET Research thread 9/10),https://x.com/ESETresearch/status/2132531270437507371
+filename,sihosts.exe,NemesIIS Autohunt payload name; imitates legitimate sihost.exe,https://x.com/ESETresearch/status/2132531270437507371
+filename,iis.exe,NemesIIS Autohunt payload name,https://x.com/ESETresearch/status/2132531270437507371
+domain,jiancai008.com,NemesIIS Autohunt C2 (i. and ftp. subdomains),https://x.com/ESETresearch/status/2132531270437507371
+domain,zhzy999.net,NemesIIS Autohunt C2 (i. subdomain),https://x.com/ESETresearch/status/2132531270437507371
+domain,trustx.cc,NemesIIS Autohunt C2 (x. subdomain; /iispost.php reporting endpoint),https://x.com/ESETresearch/status/2132531271431503937
+url,i.jiancai008.com/sys/iis.exe,NemesIIS Autohunt C2 (scheme not stated by ESET),https://x.com/ESETresearch/status/2132531270437507371
+url,i.zhzy999.net/sys/iis.exe,NemesIIS Autohunt C2 (scheme not stated by ESET),https://x.com/ESETresearch/status/2132531270437507371
+url,x.trustx.cc/sys/iis.exe,NemesIIS Autohunt C2 (scheme not stated by ESET),https://x.com/ESETresearch/status/2132531270437507371
+url,x.trustx.cc/iispost.php,NemesIIS Autohunt C2 reporting endpoint for successful infections,https://x.com/ESETresearch/status/2132531271431503937
+domain,ftp.jiancai008.com,NemesIIS Autohunt C2 (role not stated),https://x.com/ESETresearch/status/2132531270437507371

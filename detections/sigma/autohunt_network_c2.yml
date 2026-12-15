@@ -1,0 +1,36 @@
+title: 'NemesIIS Autohunt - Contact With Published Worm C2 Hosts or Payload Paths'
+id: 5b0e7c1a-3f42-4c8e-9a61-2d7f0e4b8a13
+status: experimental
+description: 'Detects DNS lookups or connections to the C2 hosts ESET Research published for NemesIIS Autohunt (jiancai008.com, zhzy999.net, trustx.cc and their subdomains), or requests for /sys/iis.exe or /iispost.php (the reporting endpoint for successful infections). A compromised IIS server that runs the worm also scans outbound; this rule catches its control and download traffic.'
+references:
+    - https://x.com/ESETresearch/status/2132531270437507371
+    - https://x.com/ESETresearch/status/2132531271431503937
+author: NemesIIS countermeasure kit
+date: 2026-12-14
+tags:
+    - attack.command-and-control
+    - attack.t1071.001
+    - attack.t1105
+    - cve.2026-142748
+logsource:
+    category: network_connection
+    product: windows
+detection:
+    selection_domain_sub:
+        DestinationHostname|endswith:
+            - '.jiancai008.com'
+            - '.zhzy999.net'
+            - '.trustx.cc'
+    selection_domain_apex:
+        DestinationHostname:
+            - 'jiancai008.com'
+            - 'zhzy999.net'
+            - 'trustx.cc'
+    selection_c2_host_in_url:
+        RemoteUrl|re: '(?i)^(https?://)?([a-z0-9-]+\.)*(jiancai008\.com|zhzy999\.net|trustx\.cc)(:[0-9]+)?/'
+    selection_path:
+        RemoteUrl|re: '(?i)/(sys/iis\.exe|iispost\.php)($|\?)'
+    condition: selection_domain_sub or selection_domain_apex or (selection_c2_host_in_url and selection_path)
+falsepositives:
+    - None expected; path matches count only on the three published C2 domains
+level: high

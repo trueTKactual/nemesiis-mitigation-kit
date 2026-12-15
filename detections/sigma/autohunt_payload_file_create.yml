@@ -1,0 +1,24 @@
+title: 'NemesIIS Autohunt - Worm Payload Files sihosts.exe / iis.exe Written to Disk'
+id: 5b0e7c1a-3f42-4c8e-9a61-2d7f0e4b8a12
+status: experimental
+description: 'Detects creation of files named sihosts.exe or iis.exe (ESET Research IoCs for NemesIIS Autohunt, Dec 14, 2026), especially when written by the IIS worker or into Temp, ProgramData, Public or web folders.'
+references:
+    - https://x.com/ESETresearch/status/2132531270437507371
+author: NemesIIS countermeasure kit
+date: 2026-12-14
+tags:
+    - attack.t1105
+    - attack.t1036.005
+    - cve.2026-142748
+logsource:
+    category: file_event
+    product: windows
+detection:
+    selection:
+        TargetFilename|endswith:
+            - '\sihosts.exe'
+            - '\iis.exe'
+    condition: selection
+falsepositives:
+    - Third-party software legitimately named iis.exe (baseline per server)
+level: high

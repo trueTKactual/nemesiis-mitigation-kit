@@ -1,0 +1,57 @@
+// =====================================================================
+// NemesIIS Autohunt worm - KQL hunting queries
+// Same format as detections/kql/nemesiis_hunting.kql: Defender XDR Device* tables and Sentinel. Queries separated by "// ---- AH".
+// Source for every indicator: ESET Research X thread, Dec 14, 2026, 11:40 AM CT: https://x.com/ESETresearch/status/2132531261348487376
+// =====================================================================
+
+// ---- AH01 Worm payload names sihosts.exe / iis.exe started on the host (ESET thread 9/10)
+DeviceProcessEvents
+| where Timestamp > ago(30d)
+| where FileName in~ ("sihosts.exe", "iis.exe")
+    or ProcessCommandLine matches regex @"(?i)(^|[^a-z0-9_.-])(sihosts\.exe|iis\.exe)($|[^a-z0-9_.-])"
+| project Timestamp, DeviceName, AccountName, InitiatingProcessFileName, InitiatingProcessParentFileName, FileName, FolderPath, ProcessCommandLine, SHA1
+| order by Timestamp asc
+
+// ---- AH02 Worm payload files written, and who wrote them (w3wp.exe or its children = delivered through the web tier)
+DeviceFileEvents
+| where Timestamp > ago(30d)
+| where FileName in~ ("sihosts.exe", "iis.exe")
+| project Timestamp, DeviceName, FolderPath, InitiatingProcessFileName, InitiatingProcessParentFileName, InitiatingProcessCommandLine, SHA1
+| order by Timestamp asc
+
+// ---- AH03 ESET SHA-1 IoCs (sihosts.exe, iis.exe)
+let ahSha1 = dynamic(["dc7354f29d4c16dd1311f0fe6cca734d297c321b", "9f958b7bc46e3f8cbf64a56523d261524f4f1d6e"]);
+union
+    (DeviceFileEvents | where Timestamp > ago(30d) | where SHA1 in~ (ahSha1) | project Timestamp, DeviceName, Hit = SHA1, Where = FolderPath, Actor = InitiatingProcessFileName),
+    (DeviceProcessEvents | where Timestamp > ago(30d) | where SHA1 in~ (ahSha1) | project Timestamp, DeviceName, Hit = SHA1, Where = FolderPath, Actor = InitiatingProcessFileName)
+| order by Timestamp asc
+
+// ---- AH04 Contact with published worm C2 hosts, payload paths, or the iispost.php reporting endpoint (ESET thread 9/10, 10/10)
+let ahDomains = dynamic(["jiancai008.com", "zhzy999.net", "trustx.cc"]);
+DeviceNetworkEvents
+| where Timestamp > ago(30d)
+| extend Host = tolower(tostring(extract(@"(?i)^(?:[a-z]+://)?([^/:?]+)", 1, RemoteUrl)))
+| where Host in~ (ahDomains) or Host endswith ".jiancai008.com" or Host endswith ".zhzy999.net" or Host endswith ".trustx.cc"
+    or RemoteUrl matches regex @"(?i)^(https?://)?([a-z0-9-]+\.)*(jiancai008\.com|zhzy999\.net|trustx\.cc)(:[0-9]+)?/(sys/iis\.exe|iispost\.php)(\?|$)"
+| project Timestamp, DeviceName, InitiatingProcessFileName, InitiatingProcessCommandLine, RemoteUrl, RemoteIP, RemotePort
+| order by Timestamp asc
+
+// ---- AH05 Hunting: server fetches a country IP zone list from ipdeny.com (legitimate service; ESET thread 7/10), then watch for outbound scanning
+DeviceNetworkEvents
+| where Timestamp > ago(30d)
+| where RemoteUrl has "ipdeny.com"
+| project Timestamp, DeviceName, InitiatingProcessFileName, InitiatingProcessCommandLine, RemoteUrl
+| order by Timestamp asc
+
+// ---- AH06 Hunting: this host behaving as a worm node - many distinct outbound destinations on 80/443 in short windows
+DeviceNetworkEvents
+| where Timestamp > ago(7d)
+| where ActionType in ("ConnectionSuccess", "ConnectionFailed", "ConnectionAttempt")
+| where RemotePort in (80, 443)
+| where InitiatingProcessFileName !in~ ("svchost.exe", "MsMpEng.exe", "MsSense.exe", "SenseCncProxy.exe")
+| summarize DistinctDest = dcount(RemoteIP), Sample = make_set(RemoteIP, 10) by DeviceName, InitiatingProcessFileName, bin(Timestamp, 10m)
+| where DistinctDest >= 200
+| order by DistinctDest desc
+
+// ---- AH07 Sentinel: inbound scanning or exploit attempts from many sources is expected; find SUCCESS by looking for the worm's own request and the w3wp child chain (reuse kit Q01 and Q10)
+// See detections/kql/nemesiis_hunting.kql Q01 (w3wp -> vbc -> child) and Q10 (IIS request shapes).

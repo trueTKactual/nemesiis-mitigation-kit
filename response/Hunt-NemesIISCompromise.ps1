@@ -23,7 +23,10 @@
       H09  Ransomware artifacts: Weaxor (.rox) and Sorry/.sorry (.tmpab/.tmpac, README.md, DeviceHealth_*) plus loader files
       H10  Other published post-exploitation files, IFEO sabotage and Run keys
       H11  IIS logs: NemesIIS request shapes, published IOC IPs / user agents, requests for known shell names
-      H12  SHA-256 of every suspicious file against the kit's curated IOC list
+      H12  SHA-256 and SHA-1 of every suspicious file against the kit's curated IOC list
+      H13  Files named in 'filename' IOC rows (for example the NemesIIS Autohunt worm names sihosts.exe and iis.exe)
+           in web roots, ProgramData, Temp, Public and the ASP.NET cache; IOC domain/URL text in those files' contents
+           and in the command lines of running processes; IOC domains in the local DNS resolver cache
 
     A clean result is NOT proof of a clean server: attackers delete files, timestomp, and run in memory only
     (Unit 42, Elastic). Treat findings as leads for a human investigator; see response\RESPONSE_PLAYBOOK.md.
@@ -395,15 +398,21 @@ foreach ($rk in 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run') {
 
 # ------------------------------------------------------------------ IOC list (for H11 / H12)
 $iocIp = @{}; $iocUa = @(); $iocHash = @{}
+$iocSha1 = @{}; $iocFileName = @{}; $iocDomain = @{}; $iocUrl = @{}
 if ($IocCsv -and (Test-Path -LiteralPath $IocCsv)) {
     foreach ($row in (Import-Csv -LiteralPath $IocCsv)) {
         switch ($row.type) {
             'ip'        { $iocIp[$row.value] = $row.context }
             'user_agent' { if ($row.value -notmatch '^Mozilla') { $iocUa += ($row.value -replace '\*$', '') } }
             'sha256'    { $iocHash[$row.value.ToLowerInvariant()] = $row.context }
+            'sha1'      { if ($row.value -match '^[0-9a-fA-F]{40}$') { $iocSha1[$row.value.ToLowerInvariant()] = $row.context } }
+            'filename'  { if ($row.value -and $row.value -notmatch '[\\/<>|*?]') { $iocFileName[$row.value.Trim().ToLowerInvariant()] = $row.context } }
+            'domain'    { if ($row.value -match '^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$') { $iocDomain[$row.value.Trim().ToLowerInvariant().TrimEnd('.')] = $row.context } }
+            'url'       { if ($row.value) { $iocUrl[$row.value.Trim()] = $row.context } }
         }
     }
     Add-Coverage 'H11/H12' 'IOC list loaded' ('{0} IPs, {1} user agents, {2} SHA-256 from {3}' -f $iocIp.Count, $iocUa.Count, $iocHash.Count, $IocCsv)
+    Add-Coverage 'H12/H13' 'Additional IOC types loaded' ('{0} SHA-1, {1} file names, {2} domains, {3} URLs' -f $iocSha1.Count, $iocFileName.Count, $iocDomain.Count, $iocUrl.Count)
 } else { Add-Coverage 'H11/H12' 'IOC list' 'not found; IP/UA/hash matching skipped (pass -IocCsv)' }
 
 # ------------------------------------------------------------------ H11 IIS logs
@@ -447,6 +456,66 @@ if (-not $SkipLogScan) {
     if ($shellHits -gt 0) { Add-Finding 'H11' 'High' 'Requests for published web-shell file names' ('{0} log lines' -f $shellHits) $shellNameSrc }
 }
 
+# ------------------------------------------------------------------ H13 IOC file names, and IOC domain/URL text (curated sha1/filename/domain/url rows)
+# File names are matched exactly (case-insensitive), so sihosts.exe matches but sihost.exe and iis.exe.log do not.
+# Windows system folders are skipped: some published file-name IOCs are ordinary Windows tool names (for example HOSTNAME.EXE).
+if ($iocFileName.Count -gt 0 -or $iocDomain.Count -gt 0 -or $iocUrl.Count -gt 0) {
+    $h13Dirs = New-Object System.Collections.Generic.List[string]
+    foreach ($d in @($roots) + @("$env:ProgramData", "$env:PUBLIC") + @($tempDirs) + @($tmpRoots)) { if ($d) { $h13Dirs.Add($d) } }
+    $sysRx = '(?i)\\Windows\\(System32|SysWOW64|WinSxS|servicing)\\'
+    $seen13 = @{}; $nameHits = 0; $textHits = 0; $examined13 = 0
+    $domNeedles = @($iocDomain.Keys)
+    $urlNeedles = @($iocUrl.Keys | ForEach-Object { ($_ -replace '^(?i)https?://', '') } | Where-Object { $_.Length -ge 8 })
+    foreach ($d in ($h13Dirs | Sort-Object -Unique)) {
+        foreach ($f in (Get-ItemListSafe $d '*' -Recurse)) {
+            if ($f.PSIsContainer -or $seen13.ContainsKey($f.FullName)) { continue }
+            $seen13[$f.FullName] = 1
+            if ($f.FullName -match $sysRx) { continue }
+            $examined13++
+            $n = $f.Name.ToLowerInvariant()
+            if ($iocFileName.ContainsKey($n)) {
+                $nameHits++
+                Add-Finding 'H13' 'High' 'File name matches a published IOC file name' ('{0} ({1:u}): {2}' -f $f.FullName, $f.LastWriteTime, $iocFileName[$n]) 'Kit'
+                $SuspectFiles.Add($f.FullName)
+            }
+            if (($domNeedles.Count + $urlNeedles.Count) -gt 0 -and $f.Length -lt 5MB -and $n -match '\.(ps1|bat|cmd|vbs|js|txt|config|aspx|ashx|xml|json|ini|log)$') {
+                $txt = $null; try { $txt = [IO.File]::ReadAllText($f.FullName) } catch { Write-Verbose $_.Exception.Message }
+                if ($txt) {
+                    $hitD = @($domNeedles | Where-Object { $txt -match ('(?i)(^|[^A-Za-z0-9.-])([A-Za-z0-9-]+\.)*' + [regex]::Escape($_) + '(?![A-Za-z0-9.-])') })
+                    # URL match needs boundaries: not part of a longer host before it, and not continued by a path/file-name
+                    # character after it (so 45.86.68.64/1.ps1 does not match 45.86.68.64/1.ps1.bak). A query (?), fragment (#),
+                    # quote, space or end of text after the URL still counts.
+                    $hitU = @($urlNeedles | Where-Object { $txt -match ('(?i)(?<![A-Za-z0-9._-])' + [regex]::Escape($_) + '(?![A-Za-z0-9._~%/+-])') })
+                    if ($hitD.Count + $hitU.Count -gt 0) {
+                        $textHits++
+                        Add-Finding 'H13' 'High' 'File contains a published IOC domain or URL' ('{0}: {1}' -f $f.FullName, ((@($hitD) + @($hitU) | ForEach-Object { [string]$_ } | Select-Object -First 5) -join ', ')) 'Kit'
+                        $SuspectFiles.Add($f.FullName)
+                    }
+                }
+            }
+        }
+    }
+    Add-Coverage 'H13' 'Files examined for IOC file names / domain-URL text' ('{0}; name hits {1}; text hits {2}' -f $examined13, $nameHits, $textHits)
+    if ($domNeedles.Count -gt 0) {
+        $pl = @(); try { $pl = @(Get-CimInstance Win32_Process -ErrorAction Stop) } catch { $pl = @() }
+        $procHits = 0
+        foreach ($p in $pl) {
+            $cmd = [string]$p.CommandLine; if (-not $cmd) { continue }
+            $hitD = @($domNeedles | Where-Object { $cmd -match ('(?i)(^|[^A-Za-z0-9.-])([A-Za-z0-9-]+\.)*' + [regex]::Escape($_) + '(?![A-Za-z0-9.-])') })
+            if ($hitD.Count -gt 0) { $procHits++; Add-Finding 'H13' 'High' 'Running process command line contains a published IOC domain' ('PID {0} {1}: {2} [{3}]' -f $p.ProcessId, $p.Name, $cmd, ($hitD -join ', ')) 'Kit' }
+        }
+        Add-Coverage 'H13' 'Running processes checked for IOC domains' ('{0} processes, {1} hits' -f $pl.Count, $procHits)
+        if (Get-Command Get-DnsClientCache -ErrorAction SilentlyContinue) {
+            try {
+                $dns = @(Get-DnsClientCache -ErrorAction Stop)
+                $dnsHits = @($dns | Where-Object { $e = ([string]$_.Entry).ToLowerInvariant().TrimEnd('.'); @($domNeedles | Where-Object { $e -eq $_ -or $e.EndsWith('.' + $_) }).Count -gt 0 })
+                foreach ($x in $dnsHits) { Add-Finding 'H13' 'Medium' 'Published IOC domain in the local DNS resolver cache' ([string]$x.Entry) 'Kit' }
+                Add-Coverage 'H13' 'DNS resolver cache entries checked' ('{0} entries, {1} hits' -f $dns.Count, $dnsHits.Count)
+            } catch { Add-Coverage 'H13' 'DNS resolver cache' ('not readable: {0}' -f $_.Exception.Message) }
+        } else { Add-Coverage 'H13' 'DNS resolver cache' 'Get-DnsClientCache not available' }
+    }
+}
+
 # ------------------------------------------------------------------ H12 hashes
 $hashed = 0
 if ($iocHash.Count -gt 0) {
@@ -455,6 +524,14 @@ if ($iocHash.Count -gt 0) {
         catch { Write-Verbose $_.Exception.Message }
     }
 }
+$hashedSha1 = 0
+if ($iocSha1.Count -gt 0) {
+    foreach ($f in ($SuspectFiles | Sort-Object -Unique)) {
+        try { $h1 = (Get-FileHash -LiteralPath $f -Algorithm SHA1 -ErrorAction Stop).Hash.ToLowerInvariant(); $hashedSha1++; if ($iocSha1.ContainsKey($h1)) { Add-Finding 'H12' 'Critical' 'File matches a published NemesIIS SHA-1' ('{0} = {1} ({2})' -f $f, $h1, $iocSha1[$h1]) 'Kit' } }
+        catch { Write-Verbose $_.Exception.Message }
+    }
+}
+Add-Coverage 'H12' 'Suspicious files hashed (SHA-1)' ([string]$hashedSha1)
 Add-Coverage 'H12' 'Suspicious files hashed' ([string]$hashed)
 
 # ------------------------------------------------------------------ report (the only writes this script makes)

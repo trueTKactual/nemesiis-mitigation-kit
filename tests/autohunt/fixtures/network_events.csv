@@ -1,0 +1,16 @@
+case,expect,DestinationHostname,DestinationUrl
+benign_update,none,download.windowsupdate.com,http://download.windowsupdate.com/file
+benign_lookalike,none,notjiancai008.com.example.org,http://notjiancai008.com.example.org/
+benign_suffix_trick,none,jiancai008.com.example.net,http://jiancai008.com.example.net/
+benign_php,none,intranet.example.com,http://intranet.example.com/post.php
+autohunt_dns_i,autohunt_c2,i.jiancai008.com,
+autohunt_dns_ftp,autohunt_c2,ftp.jiancai008.com,
+autohunt_dns_apex,autohunt_c2,zhzy999.net,
+autohunt_download,autohunt_c2,x.trustx.cc,http://x.trustx.cc/sys/iis.exe
+autohunt_report,autohunt_c2,x.trustx.cc,http://x.trustx.cc/iispost.php
+autohunt_ipdeny,autohunt_ipdeny,www.ipdeny.com,https://www.ipdeny.com/ipblocks/data/countries/us.zone
+fp_other_host_iispost,none,intranet.example.com,http://intranet.example.com/iispost.php
+fp_other_host_sys_iis_exe,none,cdn.example.com,http://cdn.example.com/sys/iis.exe
+fp_other_host_sys_iis_exe_bak,none,cdn.example.com,http://cdn.example.com/sys/iis.exe.bak
+fp_lookalike_url_iispost,none,jiancai008.com.example.net,http://jiancai008.com.example.net/iispost.php
+autohunt_download_query,autohunt_c2,i.zhzy999.net,http://i.zhzy999.net/sys/iis.exe?id=1

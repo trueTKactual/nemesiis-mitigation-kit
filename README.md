@@ -6,20 +6,30 @@ Defensive community kit, Dec 14, 2026. It is a **community stopgap, not a replac
 | Path | Contents |
 |---|---|
 | detections/sigma/ (12 rules) | w3wp suspicious children, marker strings, machine-key discovery, 4663 AutoGenKeys access, .sorry MSBuild loader, generic MSBuild proxy execution, DB service stops, ransom extensions, ransomware correlation, task/IFEO persistence, Weaxor IFEO, IIS request shapes |
+| detections/sigma/autohunt_*.yml (6 rules) | **NemesIIS Autohunt worm:** payload names sihosts.exe / iis.exe (process and file create), ESET SHA-1 IoCs, worm C2 domains and paths, DNS lookups, ipdeny zone-list fetches. Side by side with the kit's Sigma rules, not merged |
 | detections/kql/nemesiis_hunting.kql | Defender XDR and Sentinel hunting queries, including a canary tripwire query |
+| detections/kql/autohunt_hunting.kql | **Autohunt:** KQL hunting queries AH01-AH07. Side by side with nemesiis_hunting.kql |
+| detections/yara/autohunt.yar | **Autohunt:** strings shown in ESET Research's screenshots. Side by side with nemesiis.yar; load both |
+| detections/suricata/autohunt.rules | **Autohunt:** DNS and HTTP rules, SIDs 1427511-1427517. Side by side with nemesiis.rules; load both |
+| patch/WAF_AND_EGRESS_ADDITIONS.md | **Autohunt:** why no new inbound pattern is needed, plus egress blocking guidance for the worm C2 hosts |
+| response/PLAYBOOK_ADDENDUM_AUTOHUNT.md | **Autohunt:** addendum to RESPONSE_PLAYBOOK.md for servers hit by the worm |
+| tests/autohunt/ | **Autohunt:** tests with synthetic, inert fixtures (Sigma, KQL predicates, Suricata replay, YARA, false-positive cases) and a hunt-script regression test |
 | detections/yara/nemesiis.yar | Compiled-source breakout, log request shapes, output markers, .sorry loader/task/payload, Weaxor, TDGate, published SHA-256 hashes |
 | detections/suricata/nemesiis.rules | URI shapes, scanner user agents, response markers, known payload/C2 hosts and IPs (SIDs 1427481+) |
-| detections/iocs/ | Curated IOC CSV with sources, plus raw Sophos and Huntress lists |
+| detections/iocs/ | Curated IOC CSV with sources, plus raw Sophos and Huntress lists. The 12 Autohunt indicators from ESET Research (SHA-1, file names, domains, URLs) are **merged** into nemesiis_iocs_curated.csv |
 | audit/Check-NemesIIS.ps1 | Read-only server audit: OS support, System.Web.dll fixed builds (disk and memory), pending restart, legacy path handling, app pool identities, machine-key fingerprints (never the keys), IOC hunt. Writes optional JSON output |
 | audit/REMEDIATION_CHECKLIST.md | Patch → restart → hunt → rotate keys → harden |
 | honeypot/ | Decoy design, IHttpModule trap, decoy web.config, canary key generator, STIX exporter |
 | patch/ | **Community mitigation (stopgap, not Microsoft's fix):** Apply/Remove/Rotate scripts, URL Rewrite + Request Filtering rules, optional NemesIISGuard module, README_PATCH.md, PATCHING_GUIDE.md (KB numbers), TEST_RESULTS.md |
-| response/ | **Already compromised?** Hunt-NemesIISCompromise.ps1 (read-only hunt: web shells, ViewState/machine-key abuse events 1316/4009, w3wp.exe children, new admins and tasks, Weaxor and Sorry/.sorry artifacts, IIS log IOCs; JSON + HTML report with SHA-256 file; every check cites a source) and RESPONSE_PLAYBOOK.md (contain, preserve, eradicate, rotate, patch, restore, who to call; Exchange and SharePoint notes) |
+| response/ | **Already compromised?** Hunt-NemesIISCompromise.ps1 (read-only hunt: web shells, ViewState/machine-key abuse events 1316/4009, w3wp.exe children, new admins and tasks, Weaxor and Sorry/.sorry artifacts, IIS log IOCs, SHA-1 IOC matches, IOC file names and IOC domain/URL text; JSON + HTML report with SHA-256 file; every check cites a source) and RESPONSE_PLAYBOOK.md (contain, preserve, eradicate, rotate, patch, restore, who to call; Exchange and SharePoint notes) |
 | GUIDE_SMALL_ORGS.md | One-page plain-language guide for schools, clinics, town offices and small businesses with no IT staff |
 | .github/workflows/ | Windows Server 2022/2025 IIS integration test and compromise-hunt test (GitHub Actions) |
 | tests/ | Validators for Sigma, YARA, Suricata and KQL; patch rule false-positive test (266 legit URLs); Windows IIS test |
 | LICENSE | MIT License |
 | SHA256SUMS | Hashes of every file in the kit |
+
+## NemesIIS Autohunt worm
+ESET Research described the NemesIIS Autohunt worm on Dec 14, 2026 (X thread starting at https://x.com/ESETresearch/status/2132531261348487376). Layout: the Autohunt detection files are kept **side by side** with the kit's own files (names start with `autohunt`), so load both sets. The Autohunt indicators are **merged** into detections/iocs/nemesiis_iocs_curated.csv. response/Hunt-NemesIISCompromise.ps1 now loads the curated `sha1`, `filename`, `domain` and `url` rows: H12 also hashes suspect files with SHA-1, and the new H13 check flags files with published IOC names, IOC domain/URL text in file contents and process command lines, and IOC domains in the DNS resolver cache. Existing IP, user-agent and SHA-256 matches are unchanged.
 
 ## Quick use
 - Hunt for compromise (as admin, read-only): ~~~ powershell -ExecutionPolicy Bypass -File response\Hunt-NemesIISCompromise.ps1 ~~~ then read response\RESPONSE_PLAYBOOK.md
@@ -27,7 +37,8 @@ Defensive community kit, Dec 14, 2026. It is a **community stopgap, not a replac
 - Sigma: convert with sigma-cli for your SIEM's backend.
 - KQL: paste into Defender Advanced Hunting or Sentinel. Change table names if yours differ.
 - YARA: ~~~ yara -r detections/yara/nemesiis.yar C:\inetpub ~~~
-- Suricata: add detections/suricata/nemesiis.rules to your rule files and set HTTP_PORTS and HOME_NET.
+- Suricata: add detections/suricata/nemesiis.rules to your rule files and set HTTP_PORTS and HOME_NET. Add detections/suricata/autohunt.rules too for the worm.
+- YARA: ~~~ yara -r detections/yara/autohunt.yar C:\Windows\Temp ~~~ for the worm strings.
 
 ## What was tested (on a Linux build box, Dec 14, 2026)
 - Sigma: 12 files (12 detection rules plus 2 correlation rules) load under pySigma with 0 parse errors. 10 of the 12 detection rules convert to KQL with the current pySigma Kusto backend (Microsoft XDR pipeline; pySigma 1.5.1, backend 1.0.1); "NemesIIS - Exploit Request Shapes in IIS / Web Server Logs" (nemesiis_iis_request_shape.yml) and "NemesIIS - Object Access to ASP.NET AutoGenKeys Registry Store" (nemesiis_machinekey_registry_access_4663.yml) do not convert and should be used with a SIEM backend that supports them, or translated by hand. The 2 correlation rules (nemesiis_ransomware_correlation.yml) are not converted by this backend.
@@ -36,6 +47,8 @@ Defensive community kit, Dec 14, 2026. It is a **community stopgap, not a replac
 - KQL: every query parses with no syntax errors under Microsoft Kusto.Language (tests/test_kql.ps1). Not run against live Defender/Sentinel tables.
 - Check-NemesIIS.ps1: zero PowerShell parse errors. PSScriptAnalyzer clean except stylistic Write-Host. Smoke-run on Linux pwsh, where the Windows-only checks skip cleanly. **Not yet run on a real Windows IIS server.**
 - Honeypot: trap_to_stix.py tested on synthetic logs. New-CanaryMachineKey.ps1 parses and runs. web.config.decoy is well-formed XML. **NemesIISTrap.cs has not been compiled. No C# compiler on the box.**
+
+- Autohunt: the 6 Autohunt Sigma rules load under pySigma with 0 parse errors; 5 of 6 convert to KQL (autohunt_dns_c2.yml has no XDR table mapping; use AH04). KQL AH01-AH07 parse with no syntax errors under Kusto.Language. Suricata loads autohunt.rules alone and together with nemesiis.rules. YARA compiles autohunt.yar alone and together with nemesiis.yar. tests/autohunt/run_tests.py and tests/autohunt/test_hunt_autohunt.py use synthetic, inert fixtures only; the hunt-script test compares the updated script with the previous version to show existing matches are unchanged. The hunt-script changes were smoke-run on Linux pwsh only, where the Windows-only checks (running processes, DNS cache) skip.
 
 ## Not tested
 - Hunt checks that were never exercised against a real positive case on a runner (they only stayed quiet on a clean server): suspicious children of w3wp.exe (live, Security 4688, Sysmon), the Unicode-breakout compile-record match, .q7x/FmMod web.config checks, IFEO and Run-key persistence, IOC IP/SHA-256 matches, a non-Microsoft preStartInitList entry, and Exchange/SharePoint web-root discovery.
