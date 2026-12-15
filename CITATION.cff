@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use this kit, please cite it as below."
+title: "NemesIIS countermeasure kit (CVE-2026-142748)"
+abstract: "Defensive community stopgap for NemesIIS (CVE-2026-142748): IIS mitigation scripts, detections, and a read-only compromise hunt. Not a replacement for Microsoft's update."
+type: software
+authors:
+  - name: "Thomas K. Morgan, II"
+license: MIT
+repository-code: "https://github.com/trueTKactual/nemesiis-mitigation-kit"
+url: "https://truetkactual.net"
+date-released: "2026-12-14"
+keywords:
+  - NemesIIS
+  - CVE-2026-142748
+  - IIS
+  - incident response
+  - threat hunting
