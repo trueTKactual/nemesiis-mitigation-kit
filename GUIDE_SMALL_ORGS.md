@@ -1,6 +1,6 @@
 # Is our Windows web server safe from "NemesIIS"? A one-page guide
 
-For schools, clinics, town offices and small businesses with no IT staff. Dec 14, 2026. This is a **community guide**. Test it first. If it doesn't fit, don't use it. It is a **stopgap, not a replacement** for Microsoft's update or for expert help.
+For schools, clinics, town offices and small businesses with no IT staff. Dec 14, 2026. This is a **community guide**. Our request is that you test the patch, check that it's useful and meets your needs, then use it. Check it first. If you don't like it, don't use it. If you need it, there you go. It is a **stopgap, not a replacement** for Microsoft's update or for expert help.
 
 ## What is it?
 NemesIIS is a serious security hole in Microsoft's web server software (IIS with ASP.NET). Criminals are using it right now to break in, steal passwords and lock files with ransomware. It can happen in seconds.
@@ -36,7 +36,7 @@ These numbers come from Microsoft's own pages (checked Dec 14, 2026). Full detai
 Microsoft will **not** fix these. Their extra paid support ended October 13, 2026.
 1. **Today:** take the server off the internet. Your helper can block it at the firewall or allow access only by VPN.
 2. **Soon:** move to Windows Server 2022 or 2025. Microsoft supports upgrading 2012 R2 straight to 2025.
-3. **Meanwhile:** our community stopgap (test it first; if it doesn't fit, don't use it) (patch/ folder) blocks the known attack shapes. It lowers risk. It does **not** make the server safe. Some outside companies sell their own fixes for old Windows. Check them carefully.
+3. **Meanwhile:** our community stopgap (patch/ folder) blocks the known attack shapes. It lowers risk. It does **not** make the server safe. Some outside companies sell their own fixes for old Windows. Check them carefully.
 
 ## After you update
 Ask your helper to **change the server's "machine keys" and passwords**. Criminals may have copied them before you patched, and they keep working after the update. Our script `patch\Rotate-MachineKeys.ps1` does the key part.
@@ -49,4 +49,4 @@ Call for help **now** if you see locked files, a ransom note, strange new accoun
 4. Schools: **K12 SIX** (soc@k12six.org). Town and county offices: **MS-ISAC** (soc@msisac.org, 866-787-4722). Water utilities: **WaterISAC** (866-H2O-ISAC). Clinics: **Health-ISAC** (+1 321-593-1470).
 The step-by-step plan for helpers is in response/RESPONSE_PLAYBOOK.md.
 
-*Prepared for the public by Thomas K. Morgan, II. Test it first. If it doesn't fit, don't use it. If you need it, there you go.*
+*Prepared for the public by Thomas K. Morgan, II.* Our request is that you test the patch, check that it's useful and meets your needs, then use it. Check it first. If you don't like it, don't use it. If you need it, there you go.
