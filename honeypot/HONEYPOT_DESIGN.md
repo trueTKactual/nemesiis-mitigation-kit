@@ -34,5 +34,5 @@ Attackers copy machine keys so they can come back after you patch. The decoy han
 - Treat the logs as sensitive. They may contain victims' IPs from compromised proxies.
 
 ## Limits
-- No C# compiler was available on the build box, so **NemesIISTrap.cs has not been compiled or run**. It needs a Windows/IIS lab test before anyone deploys it.
+- **NemesIISTrap.cs is compiled in the Windows CI** (GitHub-hosted Windows Server 2022 and 2025 runners, csc), but it has **not yet been run as a live honeypot**. It needs a Windows/IIS lab test before anyone deploys it.
 - Request-shape detection follows published shapes. A new variant could avoid the regex, so patching is still the actual defense.

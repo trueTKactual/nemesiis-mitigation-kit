@@ -1,4 +1,4 @@
-# NemesIIS countermeasure kit (CVE-2026-142748)
+# NemesIIS countermeasure kit (CVE-2026-142748 and CVE-2026-105519)
 
 Defensive community kit, Dec 14, 2026. It is a **community stopgap, not a replacement for Microsoft's update**: patch first. It contains **no exploit code and no weaponized payloads.** Detection strings follow published request shapes and IOCs.
 
@@ -61,10 +61,16 @@ H13 looks for the curated `filename`, `domain` and `url` IOC rows. To stop someo
 - YARA: compiles. Positive and negative synthetic samples behave as expected (tests/test_yara.py).
 - Suricata: rules load with no errors, and a synthetic PCAP fires the expected SIDs (tests/test_suricata.sh).
 - KQL: every query parses with no syntax errors under Microsoft Kusto.Language (tests/test_kql.ps1). Not run against live Defender/Sentinel tables.
-- Check-NemesIIS.ps1: zero PowerShell parse errors. PSScriptAnalyzer clean except stylistic Write-Host. Smoke-run on Linux pwsh, where the Windows-only checks skip cleanly. **Not yet run on a real Windows IIS server.**
-- Honeypot: trap_to_stix.py tested on synthetic logs. New-CanaryMachineKey.ps1 parses and runs. web.config.decoy is well-formed XML. **NemesIISTrap.cs has not been compiled. No C# compiler on the box.**
+- Check-NemesIIS.ps1: zero PowerShell parse errors. PSScriptAnalyzer clean except stylistic Write-Host. Smoke-run on Linux pwsh, where the Windows-only checks skip cleanly. It has since run on the GitHub-hosted Windows Server 2022 and 2025 IIS runners (see "Windows CI" below).
+- Honeypot: trap_to_stix.py tested on synthetic logs. New-CanaryMachineKey.ps1 parses and runs. web.config.decoy is well-formed XML. NemesIISTrap.cs is compiled in the Windows CI (see "Windows CI" below), but it has not yet been run as a live honeypot.
 
 - Autohunt: the 6 Autohunt Sigma rules load under pySigma with 0 parse errors; 5 of 6 convert to KQL (autohunt_dns_c2.yml has no XDR table mapping; use AH04). KQL AH01-AH07 parse with no syntax errors under Kusto.Language. Suricata loads autohunt.rules alone and together with nemesiis.rules. YARA compiles autohunt.yar alone and together with nemesiis.yar. tests/autohunt/run_tests.py and tests/autohunt/test_hunt_autohunt.py use synthetic, inert fixtures only; the hunt-script test compares the updated script with the previous version to show existing matches are unchanged. The hunt-script changes were smoke-run on Linux pwsh only, where the Windows-only checks (running processes, DNS cache) skip.
+
+## Windows CI (GitHub-hosted runners, release commit 89085cd, Dec 15, 2026)
+- Runners: Windows Server 2022 and Windows Server 2025 (IIS 10, ASP.NET 4.8, Windows PowerShell 5.1). The runners had unpatched System.Web 4.8.9344.0.
+- Compromise-hunt test, run [49566281233](https://github.com/trueTKactual/nemesiis-mitigation-kit/actions/runs/49566281233): **27 of 27 checks passed** on both windows-2022 and windows-2025. Finding counts on both runners: clean server 0 Critical, 0 High, 0 Medium, 2 Info, 2 OK; default-window run on the clean runner 0 Critical, 0 High, 9 Medium, 4 Info, 2 OK; planted-marker run 9 Critical, 6 High, 5 Medium, 3 Info, 0 OK.
+- IIS mitigation test, run [49566234156](https://github.com/trueTKactual/nemesiis-mitigation-kit/actions/runs/49566234156): **23 of 23 checks passed** on both windows-2022 and windows-2025. This includes: audit/Check-NemesIIS.ps1 ran on those runners and wrote its JSON report; honeypot/NemesIISTrap.cs compiled with csc; rollback restored applicationHost.config and the site web.config byte for byte.
+- Only harmless name-only markers and synthetic, non-functional request shapes were used. No real web shells and no real exploit traffic.
 
 ## Not tested
 - Hunt checks that were never exercised against a real positive case on a runner (they only stayed quiet on a clean server): suspicious children of w3wp.exe (live, Security 4688, Sysmon), the Unicode-breakout compile-record match, .q7x/FmMod web.config checks, IFEO and Run-key persistence, IOC IP/SHA-256 matches, a non-Microsoft preStartInitList entry, and Exchange/SharePoint web-root discovery.
@@ -78,7 +84,7 @@ H13 looks for the curated `filename`, `domain` and `url` IOC rows. To stop someo
 See patch/README_PATCH.md and patch/PATCHING_GUIDE.md. **Patch first.** Microsoft's Dec 8, 2026 .NET Framework update and Dec 10, 2026 out-of-band Windows update are the fix. The mitigation is a stopgap for servers that can't patch yet and for Windows Server 2012 / 2012 R2.
 
 ## How we ask you to use it
-Our request is that you test it first and confirm it's useful and meets your needs before you use it. Check it first. If you don't like it, don't use it. If you need it, there you go.
+Our request is that you test the patch first, check that it's useful and meets your needs, then use it. If you don't like it, don't use it. If you need it, there it is.
 
 ## Tests
 The two GitHub Actions workflows in .github/workflows/ run on Windows Server 2022 and 2025 runners (IIS 10, ASP.NET 4.8, Windows PowerShell 5.1) on every push to main and on manual dispatch. See the Actions tab for current results. The "What was tested" and "Not tested" lists above say exactly what is and is not covered.

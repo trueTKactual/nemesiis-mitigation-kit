@@ -14,7 +14,7 @@
        path handling (-DisableLegacyPathHandling, off by default: app-compatibility risk).
   Before changing anything it saves: an appcmd configuration backup, a copy of applicationHost.config, a copy of
   every touched web.config, and a manifest.json that Remove-NemesIISMitigation.ps1 uses to roll back.
-  Supports -WhatIf and -Confirm. Prints no secrets. Runs on Windows PowerShell 4.0+ (Server 2012 R2 and later).
+  Supports -WhatIf and -Confirm. Prints no secrets. Runs on Windows PowerShell 4.0+ (Server 2012 R2 and later) (not yet run on 2012 R2).
 
 .EXAMPLE
   .\Apply-NemesIISMitigation.ps1 -WhatIf

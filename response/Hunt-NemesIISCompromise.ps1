@@ -47,7 +47,7 @@
 
 .NOTES
     Kit: NemesIIS countermeasure kit (Dec 14, 2026). Defensive use only. Works on Windows PowerShell 4.0+
-    (Server 2012 R2) and 5.1. Run elevated for complete results (Security log, other users' tasks, all folders).
+    (Server 2012 R2) (not yet run on 2012 R2) and 5.1. Run elevated for complete results (Security log, other users' tasks, all folders).
     Exit codes: 0 = nothing High/Critical, 1 = High findings, 2 = Critical findings.
     PRIVACY: the reports can quote command lines, client IP addresses, user names and file paths taken from your own event logs
     and IIS logs. Command lines can contain passwords typed by attackers or admins. Treat both reports as sensitive; the script
