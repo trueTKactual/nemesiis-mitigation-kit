@@ -85,3 +85,5 @@ The two GitHub Actions workflows in .github/workflows/ run on Windows Server 202
 
 ## License
 License: MIT (see LICENSE). Third-party IOC values keep the attribution to their published sources shown in each row.
+
+The separate SADL paper review formerly in `sadl-review/` now lives at https://github.com/trueTKactual/sadl-review.
