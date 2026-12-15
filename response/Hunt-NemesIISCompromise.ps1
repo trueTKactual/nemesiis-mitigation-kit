@@ -551,7 +551,93 @@ if ($iocFileName.Count -gt 0 -or $iocDomain.Count -gt 0 -or $iocUrl.Count -gt 0)
     $domRx = @{}
     foreach ($dn in $domNeedles) { $domRx[$dn] = New-Object System.Text.RegularExpressions.Regex ('(?i)(?<![A-Za-z0-9_-])(?:[A-Za-z0-9_-]+\.)*' + [regex]::Escape($dn) + '(?![A-Za-z0-9_-])(?!\.[A-Za-z0-9_-])') }
     $urlRx = @{}
+    # one alternation of the literal indicator strings, used only to skip lines that cannot match (see the line loop)
+    $preRx13 = New-Object System.Text.RegularExpressions.Regex ('(?i)(?:' + ((@($domNeedles) + @($urlNeedles) | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')')
     foreach ($un in $urlNeedles) { $urlRx[$un] = New-Object System.Text.RegularExpressions.Regex ('(?i)(?<![A-Za-z0-9._-])' + [regex]::Escape($un) + '(?![A-Za-z0-9._~%/+-])') }
+
+    # H13 fast text matcher: same counts as the per-indicator regular expressions, without running ~330 regexes per line.
+    # Literal, case-insensitive (ordinal) substring search with an Aho-Corasick automaton, then the same boundary rules:
+    #   domain: (?<![A-Za-z0-9_-])(?:[A-Za-z0-9_-]+\.)*<domain>(?![A-Za-z0-9_-])(?!\.[A-Za-z0-9_-])
+    #   url:    (?<![A-Za-z0-9._-])<url>(?![A-Za-z0-9._~%/+-])
+    # Domain needles are counted before URL needles, as in the original loop. Repeated URL needles count again, as before.
+    # If the type cannot be compiled, or a line holds a non-ASCII character, the original regex loop is used for that line.
+    # Indicators with non-ASCII characters cannot occur in an ASCII line, so they do not disable the fast path.
+    $h13Fast = $false
+    $h13ac = $null
+    try {
+        $acSrc = @'
+using System;
+using System.Collections.Generic;
+public class NemH13AC {
+    List<Dictionary<char,int>> next = new List<Dictionary<char,int>>();
+    List<int> fail = new List<int>();
+    List<List<int>> outp = new List<List<int>>();
+    string[] pats; int[] mult; bool[] isDom; int[] plen;
+    static char Low(char c) { return (c >= 'A' && c <= 'Z') ? (char)(c + 32) : c; }
+    static bool W(char c) { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-'; }
+    static bool U(char c) { return W(c) || c == '.'; }
+    static bool UR(char c) { return U(c) || c == '~' || c == '%' || c == '/' || c == '+'; }
+    static bool DR(string s, int e) { if (e >= s.Length) return false; if (W(s[e])) return true; if (s[e] == '.' && e + 1 < s.Length && W(s[e + 1])) return true; return false; }
+    int NewNode() { next.Add(new Dictionary<char,int>()); fail.Add(0); outp.Add(null); return next.Count - 1; }
+    public NemH13AC(string[] doms, string[] urls) {
+        List<string> p = new List<string>(); List<int> m = new List<int>(); List<bool> d = new List<bool>();
+        Dictionary<string,int> idx = new Dictionary<string,int>(StringComparer.Ordinal);
+        foreach (string x in doms) { string k = "d:" + x.ToLowerInvariant(); if (idx.ContainsKey(k)) { m[idx[k]]++; } else { idx[k] = p.Count; p.Add(x.ToLowerInvariant()); m.Add(1); d.Add(true); } }
+        foreach (string x in urls) { string k = "u:" + x.ToLowerInvariant(); if (idx.ContainsKey(k)) { m[idx[k]]++; } else { idx[k] = p.Count; p.Add(x.ToLowerInvariant()); m.Add(1); d.Add(false); } }
+        pats = p.ToArray(); mult = m.ToArray(); isDom = d.ToArray(); plen = new int[pats.Length];
+        NewNode();
+        for (int i = 0; i < pats.Length; i++) {
+            plen[i] = pats[i].Length; int cur = 0;
+            foreach (char ch0 in pats[i]) { char ch = Low(ch0); int nx; if (!next[cur].TryGetValue(ch, out nx)) { nx = NewNode(); next[cur][ch] = nx; } cur = nx; }
+            if (outp[cur] == null) outp[cur] = new List<int>(); outp[cur].Add(i);
+        }
+        Queue<int> q = new Queue<int>();
+        foreach (KeyValuePair<char,int> kv in next[0]) { fail[kv.Value] = 0; q.Enqueue(kv.Value); }
+        while (q.Count > 0) {
+            int r = q.Dequeue();
+            foreach (KeyValuePair<char,int> kv in next[r]) {
+                int s = kv.Value; q.Enqueue(s); int f = fail[r];
+                while (f != 0 && !next[f].ContainsKey(kv.Key)) f = fail[f];
+                int t; if (next[f].TryGetValue(kv.Key, out t) && t != s) fail[s] = t; else fail[s] = 0;
+                if (outp[fail[s]] != null) { if (outp[s] == null) outp[s] = new List<int>(); outp[s].AddRange(outp[fail[s]]); }
+            }
+        }
+    }
+    public static bool AllAscii(string s) { for (int i = 0; i < s.Length; i++) if (s[i] > 127) return false; return true; }
+    public bool AllAsciiNeedles() { foreach (string p in pats) if (!AllAscii(p)) return false; return true; }
+    // returns false when the line has a non-ASCII character (caller then uses the regex loop)
+    public bool Count(string s, Dictionary<string,int> domCounts, Dictionary<string,int> urlCounts) {
+        if (!AllAscii(s)) return false;
+        domCounts.Clear(); urlCounts.Clear();
+        int cur = 0; int[] lastEnd = new int[pats.Length];
+        for (int i = 0; i < s.Length; i++) {
+            char ch = Low(s[i]); int nx;
+            while (cur != 0 && !next[cur].ContainsKey(ch)) cur = fail[cur];
+            if (next[cur].TryGetValue(ch, out nx)) cur = nx; else cur = 0;
+            List<int> o = outp[cur]; if (o == null) continue;
+            foreach (int pi in o) {
+                int b = i - plen[pi] + 1; int e = i + 1; bool ok;
+                if (isDom[pi]) ok = (b == 0 || !W(s[b - 1])) && !DR(s, e);
+                else ok = (b == 0 || !U(s[b - 1])) && (e >= s.Length || !UR(s[e]));
+                if (!ok) continue;
+                if (b < lastEnd[pi]) continue;   // regex Matches() are non-overlapping
+                lastEnd[pi] = e;
+                Dictionary<string,int> t = isDom[pi] ? domCounts : urlCounts;
+                int c; t.TryGetValue(pats[pi], out c); t[pats[pi]] = c + 1;   // repeated needles are counted again by the caller's needle loops
+            }
+        }
+        return true;
+    }
+}
+'@
+        Add-Type -TypeDefinition $acSrc -Language CSharp -ErrorAction Stop
+        $h13ac = New-Object NemH13AC ([string[]]@($domNeedles), [string[]]@($urlNeedles))
+        $h13Fast = $true
+    } catch { $h13Fast = $false; Write-Verbose ('H13 fast matcher unavailable, using regex loop: {0}' -f $_.Exception.Message) }
+    $h13DomC = New-Object 'System.Collections.Generic.Dictionary[string,int]' ([StringComparer]::Ordinal)
+    $h13UrlC = New-Object 'System.Collections.Generic.Dictionary[string,int]' ([StringComparer]::Ordinal)
+    $h13DomKey = @{}; foreach ($dn in $domNeedles) { $h13DomKey[$dn.ToLowerInvariant()] = $dn }
+    $h13UrlKey = @{}; foreach ($un in $urlNeedles) { $h13UrlKey[$un.ToLowerInvariant()] = $un }
     # text hits aggregated per indicator: count, first and last place (path:line)
     $agg = [ordered]@{}
     $aggHigh = [ordered]@{}   # text hits in scripts/executables inside default-excluded folders: High
@@ -597,8 +683,24 @@ if ($iocFileName.Count -gt 0 -or $iocDomain.Count -gt 0 -or $iocUrl.Count -gt 0)
                         $txt = $lines[$li]; if (-not $txt) { continue }
                         $where = '{0}:{1}' -f $f.FullName, ($li + 1)
                         $hi = ($exMode13 -eq 'high')
+                        $doneFast = $false
+                        if ($h13Fast) {
+                            # Fast path (same counts): literal multi-pattern search plus the same boundary rules.
+                            if ($h13ac.Count($txt, $h13DomC, $h13UrlC)) {
+                                $doneFast = $true
+                                if ($h13DomC.Count + $h13UrlC.Count -gt 0) {
+                                    foreach ($dn in $domNeedles) { $c = 0; if ($h13DomC.TryGetValue($dn.ToLowerInvariant(), [ref]$c)) { for ($k = 0; $k -lt $c; $k++) { Add-TextHit $dn $where $f.FullName -High:$hi; $fileHit = $true } } }
+                                    foreach ($un in $urlNeedles) { $c = 0; if ($h13UrlC.TryGetValue($un.ToLowerInvariant(), [ref]$c)) { for ($k = 0; $k -lt $c; $k++) { Add-TextHit ('url:' + $un) $where $f.FullName -High:$hi; $fileHit = $true } } }
+                                }
+                            }
+                        }
+                        if (-not $doneFast) {
+                        # Speed pre-filter (same results): every domain and URL pattern requires its literal indicator text,
+                        # so a line that contains none of the indicator strings cannot match any of them and skips the regex loop.
+                        if (-not $preRx13.IsMatch($txt)) { continue }
                         foreach ($dn in $domNeedles) { $c = $domRx[$dn].Matches($txt).Count; for ($k = 0; $k -lt $c; $k++) { Add-TextHit $dn $where $f.FullName -High:$hi; $fileHit = $true } }
                         foreach ($un in $urlNeedles) { $c = $urlRx[$un].Matches($txt).Count; for ($k = 0; $k -lt $c; $k++) { Add-TextHit ('url:' + $un) $where $f.FullName -High:$hi; $fileHit = $true } }
+                        }
                     }
                     if ($fileHit) { $textHits++; $SuspectFiles.Add($f.FullName) }
                 }

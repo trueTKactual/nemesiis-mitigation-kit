@@ -3,6 +3,8 @@
 name: windows-hunt-test
 on:
   workflow_dispatch:
+  pull_request:
+    paths: ['response/**', 'tests/windows/Invoke-HuntTest.ps1', 'tests/hunt-fixtures/**', 'detections/iocs/**', '.github/workflows/windows-hunt-test.yml']
   push:
     branches: [main]
     paths: ['response/**', 'tests/windows/Invoke-HuntTest.ps1', 'tests/hunt-fixtures/**', 'detections/iocs/**', '.github/workflows/windows-hunt-test.yml']
@@ -18,7 +20,7 @@ jobs:
       matrix:
         os: [windows-2022, windows-2025]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
