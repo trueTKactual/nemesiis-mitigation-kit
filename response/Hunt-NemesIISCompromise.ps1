@@ -551,6 +551,8 @@ if ($iocFileName.Count -gt 0 -or $iocDomain.Count -gt 0 -or $iocUrl.Count -gt 0)
     $domRx = @{}
     foreach ($dn in $domNeedles) { $domRx[$dn] = New-Object System.Text.RegularExpressions.Regex ('(?i)(?<![A-Za-z0-9_-])(?:[A-Za-z0-9_-]+\.)*' + [regex]::Escape($dn) + '(?![A-Za-z0-9_-])(?!\.[A-Za-z0-9_-])') }
     $urlRx = @{}
+    # one alternation of the literal indicator strings, used only to skip lines that cannot match (see the line loop)
+    $preRx13 = New-Object System.Text.RegularExpressions.Regex ('(?i)(?:' + ((@($domNeedles) + @($urlNeedles) | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')')
     foreach ($un in $urlNeedles) { $urlRx[$un] = New-Object System.Text.RegularExpressions.Regex ('(?i)(?<![A-Za-z0-9._-])' + [regex]::Escape($un) + '(?![A-Za-z0-9._~%/+-])') }
     # text hits aggregated per indicator: count, first and last place (path:line)
     $agg = [ordered]@{}
@@ -597,6 +599,9 @@ if ($iocFileName.Count -gt 0 -or $iocDomain.Count -gt 0 -or $iocUrl.Count -gt 0)
                         $txt = $lines[$li]; if (-not $txt) { continue }
                         $where = '{0}:{1}' -f $f.FullName, ($li + 1)
                         $hi = ($exMode13 -eq 'high')
+                        # Speed pre-filter (same results): every domain and URL pattern requires its literal indicator text,
+                        # so a line that contains none of the indicator strings cannot match any of them and skips the regex loop.
+                        if (-not $preRx13.IsMatch($txt)) { continue }
                         foreach ($dn in $domNeedles) { $c = $domRx[$dn].Matches($txt).Count; for ($k = 0; $k -lt $c; $k++) { Add-TextHit $dn $where $f.FullName -High:$hi; $fileHit = $true } }
                         foreach ($un in $urlNeedles) { $c = $urlRx[$un].Matches($txt).Count; for ($k = 0; $k -lt $c; $k++) { Add-TextHit ('url:' + $un) $where $f.FullName -High:$hi; $fileHit = $true } }
                     }
